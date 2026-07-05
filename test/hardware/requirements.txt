@@ -1,0 +1,7 @@
+# ftdude Hardware-Testsuite (hw_test.py)
+# ---------------------------------------
+# KEINE externen Abhaengigkeiten -- es wird ausschliesslich die Python-
+# Standardbibliothek genutzt (argparse, os, shutil, subprocess, sys).
+#
+# Voraussetzung: Python 3.7 oder neuer.
+# 'pip install -r requirements.txt' ist daher nicht noetig (installiert nichts).

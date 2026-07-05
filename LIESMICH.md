@@ -1,0 +1,208 @@
+# ftdude
+
+*Ein Kommandozeilen-Flasher im avrdude-Stil für FTDI- und LGT-Programmer.*
+
+![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
+![Version](https://img.shields.io/badge/version-1.0.0-success)
+![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
+
+[Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Benutzung](#benutzung) · [English](README.md)
+
+## Inhaltsverzeichnis
+
+- [Über das Projekt](#über-das-projekt) — [Gebaut mit](#gebaut-mit) · [Funktionen](#funktionen)
+- [Erste Schritte](#erste-schritte) — [Voraussetzungen](#voraussetzungen) · [Bauen](#bauen)
+- [Benutzung](#benutzung) — [Programmer](#programmer--c) · [Verkabelung](#verkabelung) · [Beispiele](#beispiele)
+- [avrdude-Kompatibilität](#avrdude-kompatibilität)
+- [Bekannte Grenzen](#bekannte-grenzen)
+- [Tests](#tests)
+- [Roadmap](#roadmap)
+- [Mitmachen](#mitmachen)
+- [Lizenz](#lizenz)
+- [Danksagung](#danksagung)
+
+## Über das Projekt
+
+ftdude ist ein einzelnes, in sich geschlossenes Kommandozeilen-Werkzeug, das AVR-Mikrocontroller über **FTDI**-USB-Interface-Chips flasht (und den register-kompatiblen **LGT8F328P**), und dabei einen Teil der vertrauten **avrdude**-CLI spricht. Es fasst mehrere früher getrennte FTDI-Flash-Tools in einem Binary zusammen: `-c` wählt Programmer und Transport, `-p` den Chip, und `-U flash:…` / `-U eeprom:…` die Operation.
+
+Anders als avrdude braucht ftdude **keine `avrdude.conf`** und keine externe Konfiguration — der Chip-Katalog und die Fuse-Tabellen sind eingebaut. Es deckt bewusst **FTDI und LGT** über **SPI-ISP und LGT-SWD** ab; es ist kein vollständiger avrdude-Ersatz (siehe [avrdude-Kompatibilität](#avrdude-kompatibilität)).
+
+### Gebaut mit
+
+- **C11** — keine Laufzeit-Abhängigkeiten außer den FTDI-Treibern
+- **CMake** (>= 3.15) — Windows (MSVC), Linux, Raspberry Pi (aarch64)
+- **FTDI D2XX** (`ftd2xx`) und **LibFT4222** — Hersteller-SDKs, neben die Quellen gelegt
+
+### Funktionen
+
+- Flash **schreiben / lesen / verifizieren** in Intel-HEX **und** rohem Binär
+- **EEPROM** schreiben / lesen / verifizieren, mit Read-Diff (nur geänderte Bytes werden geschrieben)
+- **Fuse** lesen plus **modellspezifische Dekodierung** für ~199 AVR-Typen; Fuse-Bits **über Namen** setzen (`--fuses-set EESAVE=0`)
+- Signatur lesen, Chip-Erase, Trockenlauf (`-n`), still (`-q`), konfigurierbarer ISP-Takt (`-B`)
+- Mehrere `-U`-Operationen pro Aufruf; saubere stdout/stderr-Trennung im avrdude-Stil
+- **Auto-Erkennung**: hängt genau ein FTDI dran, darf `-c` entfallen
+- Sechs Transporte: MPSSE-SPI, FT232R-Sync-Bitbang und FT4222-Hardware-SPI (AVR-ISP); LGT-SWD über jeden davon
+
+## Erste Schritte
+
+### Voraussetzungen
+
+- Ein FTDI-basiertes Interface: ein **FT232H-Kabel (z. B. C232HD)**, ein FT2232H, ein FT232R / UM232R oder ein UMFT4222EV-Board.
+- Der FTDI-**D2XX**-Treiber und das **LibFT4222**-SDK.
+- Eine C-Toolchain und **CMake >= 3.15**.
+
+Die Hersteller-SDKs neben die Quellen legen (wie im `ft4222`-Referenz-Layout):
+
+```
+ft4222/libft4222.h   + ft4222/windows/dll/{amd64,x86}/...
+ftd2xx/ftd2xx.h      + ftd2xx/win/{AMD64,x86}/...
+```
+
+Unter Linux / Raspberry Pi D2XX und LibFT4222 installieren (Header nach `/usr/local/include`, Bibliotheken nach `/usr/local/lib`).
+
+### Bauen
+
+```
+cmake -S . -B build -A x64          # Windows (MSVC)
+cmake --build build --config Debug
+```
+
+```
+cmake -S . -B build                 # Linux / Raspberry Pi
+cmake --build build
+```
+
+Das Executable landet in `build/Debug/ftdude.exe` (Windows) bzw. `build/ftdude` (Linux). Liegt das FTDI-SDK unter Linux woanders, `-DFT4222_ROOT=/pfad` setzen.
+
+## Benutzung
+
+```
+ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<datei>[:<fmt>]
+```
+
+`-p` wählt den Chip (oder `-p ?` listet alle ~199; weglassen für Auto-Erkennung per Signatur). `<mem>` ist `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` ist `w | r | v`, und `<fmt>` ist `i` (Intel-HEX, Standard), `r` (rohes Binär), `h/d/b/o` (Fuse-/Signatur-Werte) oder `m` (immediate).
+
+Komfort-Flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (rohes Binär), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Dazu `-D` (kein Auto-Erase), `-n` (Trockenlauf), `-q` (still), `-B <takt>`.
+
+### Programmer (`-c`)
+
+| `-c` | Transport |
+|------|-----------|
+| `mpsse` / `c232hd` / `ft2232` | AVR-ISP über MPSSE-SPI (FT2232H / C232HD / FT232H) |
+| `bitbang` / `um232r` / `ft232r` | AVR-ISP über FT232R-Sync-Bitbang |
+| `ft4222` | AVR-ISP über FT4222-Hardware-SPI |
+| `lgt` / `c232hd_lgt` | LGT8F328P über SWD (MPSSE-GPIO) |
+| `lgt232r` | LGT8F328P über SWD auf FT232R-Sync-Bitbang |
+| `lgt4222` | LGT8F328P über SWD auf FT4222-GPIO (Spielerei; sehr langsam) |
+
+### Verkabelung
+
+**C232HD-Kabel an AVR-ICSP (3,3 V):**
+
+| C232HD-Ader | Signal | ICSP-Pin |
+|-------------|--------|----------|
+| orange | SCK | 3 |
+| gelb | MOSI | 4 |
+| grün | MISO | 1 |
+| braun | RESET | 5 |
+| rot | VCC | 2 |
+| schwarz | GND | 6 |
+
+Die rote Ader des Standard-C232HD-DDHSP-0 ist 5-V-VBUS; reine 3,3-V-Targets extern versorgen.
+
+#### Andere Transporte
+
+- **`bitbang` — FT232R / UM232R an AVR-ICSP:** TXD(D0)=SCK->3, RXD(D1)=MOSI->4, RTS#(D2)=MISO->1, CTS#(D3)=RESET->5, VIO->2 (VCC), GND->6. FT232R-Bitbang deckelt bei rund 0,5-1 MHz SCK.
+- **`ft4222` — UMFT4222EV (Mode 0) an AVR-ICSP, 3,3 V:** JP5.9=SCK->3, JP5.7=MOSI->4, JP5.8=MISO->1, JP4.7=GPIO3=RESET->5, JP5.2=VOUT3V3->2 (VCC), JP4.3=GND->6. Jumper JP8 1-2 für 3,3-V-I/O setzen.
+- **`lgt` — C232HD an LGT8F328P (SWD):** orange=SWC, gelb=SWD (bidirektional), grün=RSTN, rot=VCC, schwarz=GND.
+
+Die Pin-Bit-Zuordnungen stehen jeweils am Kopf der Transport-Quelldatei und lassen sich leicht ändern.
+
+### Beispiele
+
+```
+# FTDI automatisch erkennen, flashen und verifizieren (Intel-HEX)
+ftdude -p m328p --flash blink.hex
+
+# Expliziter Programmer und ISP-Takt; rohes Binär
+ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
+
+# Eine Fuse lesen (Wert nach stdout), dann EESAVE über Namen setzen
+ftdude -c c232hd -p m328p -U hfuse:r:-:h
+ftdude -c c232hd -p m328p --fuses-set EESAVE=0
+
+# Flash in Datei sichern, Schreiben trocken proben, alle Chips listen
+ftdude -c c232hd -p m328p --dump backup.hex
+ftdude -c c232hd -p m328p -n --flash new.hex
+ftdude -p ?
+```
+
+## avrdude-Kompatibilität
+
+ftdude spricht die avrdude-CLI **für seinen Bereich** (klassische AVRs über ISP): `-c/-p/-P`, `-U mem:op:datei:fmt`, Formate `i`/`r`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP-Takt), mehrere `-U`, stdout/stderr-Trennung, `-p ?` / `-c ?`. `-b <baud>` wird angenommen und ignoriert.
+
+**Bewusst außerhalb des Umfangs** (ftdude ist FTDI + LGT, ISP + SWD):
+
+- Nicht-FTDI-Programmer (JTAG-ICE, PICkit / SNAP / Atmel-ICE, USBasp, seriell Arduino-as-ISP, ...)
+- UPDI / PDI / TPI (AVR-0/1/2, Xmega, neuere ATtiny)
+- Terminal-Modus (`-t`), Konfigdatei (`-C` / avrdude.conf), ELF-Eingabe (`:e`), die avrdude-GUI
+- Hochvolt-Programmierung, `-x` hardwarespezifische Parameter
+
+Deshalb funktioniert ftdude **nicht** als Drop-in hinter AVRDUDESS, das das echte avrdude mit `-C avrdude.conf` und avrdudes eigenen Programmer-IDs ansteuert.
+
+## Bekannte Grenzen
+
+- **Der LGT8F328P hat kein Standard-SPI-ISP** — seine native Schnittstelle ist SWD/SWC. Für LGT-Chips die `lgt*`-Transporte nutzen; die SPI-Transporte (`mpsse` / `bitbang` / `ft4222`) sind für echte AVRs.
+- **LGT-Dump/Lesen ist nicht zerstörungsfrei** — Entsperren löscht immer, daher wird `--dump` für LGT verweigert; `--id` liest nur die SWDID, und Verify klappt nur direkt nach dem Flashen in derselben Session.
+- **`lgt4222`** ist die langsame "Für die Ehre"-Route (~50 B/s): Schreiben geht, aber Verify ist unzuverlässig und Adresse 0x00FF verliert Bit 0. `--flash --no-verify` nutzen, und für garantiert korrektes Flashen `-c lgt` / `-c lgt232r`.
+- **Der LGT-SWD-Takt ist fest** (bit-gebangt); `--sck` hat dort keine Wirkung.
+
+## Tests
+
+**Unit-Tests** (ohne Hardware, über CTest):
+
+```
+cmake --build build
+ctest --test-dir build
+```
+
+**Hardware-Testsuite** (ein echter Chip am C232HD) — ein plattformübergreifender Python-Runner und ein gleichwertiger PowerShell-Runner, beide mit automatischem Backup und Restore:
+
+```
+cd test/hardware
+python hw_test.py --ftdude ../../build/Debug/ftdude.exe
+# oder:  .\hw_test.ps1 -Ftdude ..\..\build\Debug\ftdude.exe
+```
+
+Details und Sicherheitshinweise in `test/hardware/README.md`.
+
+## Roadmap
+
+- [x] avrdude-Stil `-U`, EEPROM, Fuse-Dekodierung, rohes Binär, `-D` / `-n` / `-q` / `-B`
+- [x] Plattformübergreifende Hardware- und Unit-Testsuiten
+- [ ] Optionaler Motorola-S-Record (`:s`)
+- [ ] LGT-Kalibrier-/Config-Bereich lesen
+- [ ] Mehrstufige Ausführlichkeit
+
+## Mitmachen
+
+Beiträge sind willkommen. Repo forken, Feature-Branch anlegen, committen und einen Pull Request öffnen:
+
+1. Projekt forken
+2. Feature-Branch anlegen (`git checkout -b feature/tolles`)
+3. Änderungen committen (`git commit -m 'Tolles Feature ergänzt'`)
+4. Branch pushen (`git push origin feature/tolles`)
+5. Pull Request öffnen
+
+## Lizenz
+
+Veröffentlicht unter der **MIT-Lizenz**. Den vollen Text gibt es in [`LICENSE`](LICENSE).
+
+## Danksagung
+
+- [avrdude](https://github.com/avrdudes/avrdude) — die CLI-Konventionen, denen ftdude folgt
+- [avr-libc](https://github.com/avrdudes/avr-libc) — die Fuse-Bit-Definitionen, aus denen die Dekodier-Tabellen erzeugt werden
+- [dbuezas/lgt8fx](https://github.com/dbuezas/lgt8fx) — LGT8F328P-Board-Support und SWD-Referenz
+- [Flipper Zero](https://github.com/flipperdevices/flipperzero-firmware) — Grundlage für AVR-ISP-FAP

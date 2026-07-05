@@ -1,0 +1,40 @@
+# Build-Verzeichnisse (CMake out-of-source)
+build/
+Build/
+out/
+cmake-build-*/        # CLion/JetBrains
+
+# CMake-Artefakte (falls doch mal in-source gebaut wird)
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+
+# Kompilate
+*.o
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.a
+*.lib
+*.dll
+*.exp
+
+# IDE / Editor
+.vs/
+.vscode/
+*.user
+
+# OS-Kram
+Thumbs.db
+.DS_Store
+
+# Hardware-Testsuite: erzeugte Backups/Dumps
+test/hardware/backup_*.hex
+test/hardware/_rb*
+
+# Python-Bytecode
+__pycache__/
+*.pyc
