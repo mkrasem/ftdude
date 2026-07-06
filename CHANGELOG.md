@@ -6,6 +6,18 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.3.0 — 2026-07-06 (MINOR)
+
+Trace ergonomics (first field feedback from 1.2.0 on real hardware).
+
+- New `--trace` alias: same effect as `-vv` (raises the level to 2), reads
+  better in scripts and docs.
+- `-v` stacking is now generic: `-vv`, `-vvv`, `-vvvv`, ... are all accepted
+  (avrdude muscle memory); levels beyond 2 currently behave like 2.
+- Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29;
+  `--trace` == `-vv` == `-v -v` (identical trace output), `-vvvv` accepted,
+  `-vx` still rejected as unknown.
+
 ## 1.2.0 — 2026-07-06 (MINOR)
 
 Multi-level verbosity.

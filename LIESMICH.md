@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.2.0-success)
+![Version](https://img.shields.io/badge/version-1.3.0-success)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Benutzung](#benutzung) · [English](README.md)
@@ -159,7 +159,7 @@ ftdude -c c232hd -p m328p --fuses-set EESAVE=0
 # Flash in Datei sichern, Schreiben trocken proben, alle Chips listen
 ftdude -c c232hd -p m328p --dump backup.hex
 ftdude -c c232hd -p m328p -n --flash new.hex
-ftdude -c mpsse -p m328p --id -vv          # roher Transport-Byte-Trace (Debug)
+ftdude -c mpsse -p m328p --id --trace       # roher Transport-Byte-Trace (Debug)
 ftdude -p ?
 ```
 
@@ -211,7 +211,7 @@ Details und Sicherheitshinweise in `test/hardware/README.md`.
 - [x] Plattformübergreifende Hardware- und Unit-Testsuiten
 - [ ] Optionaler Motorola-S-Record (`:s`)
 - [ ] LGT-Kalibrier-/Config-Bereich lesen
-- [x] Mehrstufige Ausführlichkeit (`-v` Protokoll-Debug, `-vv` roher Transport-Byte-Trace)
+- [x] Mehrstufige Ausführlichkeit (`-v` Protokoll-Debug, `-vv` / `--trace` roher Transport-Byte-Trace)
 
 ## Mitmachen
 
