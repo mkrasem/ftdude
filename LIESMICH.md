@@ -14,7 +14,7 @@
 
 - [Über das Projekt](#über-das-projekt) — [Gebaut mit](#gebaut-mit) · [Funktionen](#funktionen)
 - [Erste Schritte](#erste-schritte) — [Voraussetzungen](#voraussetzungen) · [Bauen](#bauen)
-- [Benutzung](#benutzung) — [Programmer](#programmer--c) · [Verkabelung](#verkabelung) · [Beispiele](#beispiele)
+- [Benutzung](#benutzung) — [Programmer](#programmer--c) · [Verkabelung](#verkabelung) · [Beispiele](#beispiele) · [Ausführlichkeit](#ausführlichkeit-und-tracing)
 - [avrdude-Kompatibilität](#avrdude-kompatibilität)
 - [Bekannte Grenzen](#bekannte-grenzen)
 - [Tests](#tests)
@@ -162,6 +162,40 @@ ftdude -c c232hd -p m328p -n --flash new.hex
 ftdude -c mpsse -p m328p --id --trace       # roher Transport-Byte-Trace (Debug)
 ftdude -p ?
 ```
+
+### Ausführlichkeit und Tracing
+
+ftdude kennt drei Ausgabestufen:
+
+| Stufe | Flags | Ausgabe |
+|---|---|---|
+| 0 | *(Standard)* | nur Status und Fehler |
+| 1 | `-v` | Protokoll-Diagnose: ISP-Connect-Versuche, Bitbang-Lesephasen-Kalibrierung (`RD_DELAY`) |
+| 2 | `-vv` / `--trace` | zusätzlich ein roher Byte-Trace jedes Transport-Transfers |
+
+`-v` stapelt generisch (`-v -v`, `-vvv`, `-vvvv` funktionieren alle; Stufen
+über 2 verhalten sich derzeit wie 2), und `--trace` hebt schlicht auf
+Stufe 2 — nimm, was sich besser liest.
+
+Der Trace zeigt jedes Schreiben an (`>>`) und Lesen vom (`<<`) FTDI-Treiber,
+getaggt pro Transport (`mpsse`, `bitbang`, `ft4222`, `swd-mpsse`,
+`swd-bitbang`). Kommentierter echter Mitschnitt von `--id` gegen einen
+ATmega328P am FT232H:
+
+```
+[mpsse >>] aa                          MPSSE-Sync-Probe
+[mpsse >>] 8a 97 8d 86 ef 00 80 08 0b  Takt-Init + Pin-Setup (ein FT2232D lässt 8a/97/8d weg)
+[mpsse >>] 31 03 00 ac 53 00 00        4-Byte-SPI-Frame: AVR-ISP Programming Enable
+[mpsse <<] ff ff 53 00                 Echo 53 in Byte 3 -> Target ist im ISP-Modus
+[mpsse >>] 31 03 00 30 00 00 00        Signatur-Byte 0 lesen
+[mpsse <<] 00 30 00 1e                 Antwort trägt das Datum im letzten Byte (1E)
+```
+
+Transfers über 32 Bytes werden mit Restzähler gekürzt (`... (+n)`);
+`[ft4222 rs]`-Zeilen markieren `/RESET`-GPIO-Wechsel am FT4222; `lgt4222`
+ist bewusst ohne Trace (GPIO-Gewackel, kein Byte-Strom). Am nützlichsten
+beim Bring-up neuer Chips oder Verkabelung: einen fehlschlagenden Trace mit
+dem gesunden Mitschnitt oben vergleichen.
 
 ## avrdude-Kompatibilität
 

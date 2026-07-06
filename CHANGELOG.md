@@ -14,6 +14,8 @@ Trace ergonomics (first field feedback from 1.2.0 on real hardware).
   better in scripts and docs.
 - `-v` stacking is now generic: `-vv`, `-vvv`, `-vvvv`, ... are all accepted
   (avrdude muscle memory); levels beyond 2 currently behave like 2.
+- README/LIESMICH: new "Verbosity and tracing" section — level table, trace
+  anatomy, and an annotated real-hardware capture (FT232H + ATmega328P).
 - Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29;
   `--trace` == `-vv` == `-v -v` (identical trace output), `-vvvv` accepted,
   `-vx` still rejected as unknown.

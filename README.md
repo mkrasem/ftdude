@@ -14,7 +14,7 @@
 
 - [About the project](#about-the-project) — [Built with](#built-with) · [Features](#features)
 - [Getting started](#getting-started) — [Prerequisites](#prerequisites) · [Build](#build)
-- [Usage](#usage) — [Programmers](#programmers--c) · [Wiring](#wiring) · [Examples](#examples)
+- [Usage](#usage) — [Programmers](#programmers--c) · [Wiring](#wiring) · [Examples](#examples) · [Verbosity](#verbosity-and-tracing)
 - [avrdude compatibility](#avrdude-compatibility)
 - [Known limitations](#known-limitations)
 - [Testing](#testing)
@@ -162,6 +162,40 @@ ftdude -c c232hd -p m328p -n --flash new.hex
 ftdude -c mpsse -p m328p --id --trace       # raw transport byte trace (debug)
 ftdude -p ?
 ```
+
+### Verbosity and tracing
+
+ftdude has three output levels:
+
+| Level | Flags | What you get |
+|---|---|---|
+| 0 | *(default)* | status and errors only |
+| 1 | `-v` | protocol diagnostics: ISP connect attempts, bitbang read-phase calibration (`RD_DELAY`) |
+| 2 | `-vv` / `--trace` | additionally a raw byte trace of every transport transfer |
+
+`-v` stacks generically (`-v -v`, `-vvv`, `-vvvv` all work; levels above 2
+currently behave like 2), and `--trace` simply raises the level to 2 — use
+whichever reads better.
+
+The trace shows every write to (`>>`) and read from (`<<`) the FTDI driver,
+tagged per transport (`mpsse`, `bitbang`, `ft4222`, `swd-mpsse`,
+`swd-bitbang`). Annotated real capture of `--id` against an ATmega328P on an
+FT232H:
+
+```
+[mpsse >>] aa                          MPSSE sync probe
+[mpsse >>] 8a 97 8d 86 ef 00 80 08 0b  clock init + pin setup (an FT2232D omits 8a/97/8d)
+[mpsse >>] 31 03 00 ac 53 00 00        4-byte SPI frame: AVR-ISP programming enable
+[mpsse <<] ff ff 53 00                 echoed 53 in byte 3 -> target is in ISP mode
+[mpsse >>] 31 03 00 30 00 00 00        read signature byte 0
+[mpsse <<] 00 30 00 1e                 reply carries the data in the last byte (1E)
+```
+
+Transfers longer than 32 bytes are truncated with a remainder counter
+(`... (+n)`); `[ft4222 rs]` lines mark `/RESET` GPIO changes on the FT4222;
+`lgt4222` is deliberately untraced (GPIO wiggling, no byte stream). Most
+useful when bringing up a new chip or wiring: compare a failing trace
+against the healthy capture above.
 
 ## avrdude compatibility
 
