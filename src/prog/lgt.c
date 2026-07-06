@@ -11,6 +11,9 @@
 static SwdXport* X;
 static int c_swc, c_swd, c_out, c_rstn, c_rout;   /* aktueller Pin-Zustand */
 static int g_detected;
+static int g_readonly;                             /* 1: Session ohne Chip-Erase (nur SWDID 0x3F) */
+void lgt_set_readonly(int ro);
+void lgt_set_readonly(int ro) { g_readonly = ro; }
 
 static void PINS(void) { X->emit(X, c_swc, c_swd, c_out, c_rstn, c_rout); }
 static void SWC_LO(void){ c_swc=0; PINS(); }
@@ -48,6 +51,7 @@ static void swd_read(uint8_t* out, int n) {
 static void SWD_Idle(uint8_t cnt) { SWD_OUT(); SWD_HI(); for(int i = 0; i < cnt; i++) { SWC_LO(); swd_delay(); SWC_HI(); swd_delay(); } }
 static void SWD_init(void) { c_swc = 1; c_swd = 1; c_out = 1; PINS(); }
 static void SWD_ReadSWDID(uint8_t id[4]) { SWD_WriteByte(1, 0xAE, 1); SWD_Idle(4); swd_read(id, 4); SWD_Idle(4); }
+static void SWD_ReadGUID(uint8_t g[4])   { SWD_Idle(10); SWD_WriteByte(1, 0xA8, 1); SWD_Idle(4); swd_read(g, 4); SWD_Idle(4); }
 static void SWD_SWDEN(void) { SWD_WriteByte(1,0xD0,0);SWD_WriteByte(0,0xAA,0);SWD_WriteByte(0,0x55,0);SWD_WriteByte(0,0xAA,0);SWD_WriteByte(0,0x55,1);SWD_Idle(4); }
 static void SWD_UnLock0(void){ SWD_WriteByte(1,0xF0,0);SWD_WriteByte(0,0x54,0);SWD_WriteByte(0,0x51,0);SWD_WriteByte(0,0x4A,0);SWD_WriteByte(0,0x4C,1);SWD_Idle(4);}
 static void SWD_UnLock1(void){ SWD_WriteByte(1,0xF0,0);SWD_WriteByte(0,0x00,0);SWD_WriteByte(0,0x00,0);SWD_WriteByte(0,0x00,0);SWD_WriteByte(0,0x00,1);SWD_Idle(4);}
@@ -91,6 +95,7 @@ static uint8_t SWD_UnLock(uint8_t chip_erase) {
     SWD_ReadSWDID(swdid); SWD_SWDEN();
     if(!(swdid[0]==0x3e||swdid[0]==0x3f)) { FLUSH(); return 0; }
     if(swdid[0]==0x3f && !chip_erase) { FLUSH(); return 1; }
+    if(swdid[0]==0x3e && !chip_erase) { FLUSH(); return 2; }   /* gesperrt: ohne Erase nicht betretbar */
     if(swdid[0]==0x3e) SWD_UnLock0();
     SWD_ChipErase();
     if(swdid[0]==0x3e) { SWD_UnLock1(); SWD_WriteByte(1,0xb1,0);SWD_WriteByte(0,0x3d,0);SWD_WriteByte(0,0x60,0);SWD_WriteByte(0,0x0c,0);SWD_WriteByte(0,0x00,0);SWD_WriteByte(0,0x0f,1);SWD_Idle(40); SWD_UnLock2(); }
@@ -109,7 +114,7 @@ static void SWD_exit(void) {
 
 /* Reset-Puls + SWD-Init, dann Lese-Phase per SWDID bestimmen (Bitbang: Sweep).
  * Bis zu 4 Anlaeufe, jeweils mit neuem Reset-Puls -- fuer instabile Transporte (FT4222-GPIO);
- * die stabilen (MPSSE/Bitbang) treffen es beim ersten Anlauf und wiederholen nie. */
+ * die stabilen (MPSSE/Bitbang) treffen es meist beim ersten Anlauf. */
 static int swd_reset_and_find(uint8_t id[4]) {
     int np = X->nphase ? X->nphase(X) : 1;
     for(int attempt = 0; attempt < 4; attempt++) {
@@ -138,14 +143,41 @@ static int lgt_open(Programmer* pg, const char* sel, int sck_hz) {
 static int lgt_enter(Programmer* pg) {
     (void)pg; uint8_t id[4];
     if(!swd_reset_and_find(id)) { g_detected = 0; return -1; }
-    uint8_t pm = SWD_UnLock(1); if(!pm) pm = SWD_UnLock(1);
-    g_detected = pm ? 1 : 0;
-    return pm ? 0 : -1;
+    uint8_t ce = g_readonly ? 0 : 1;
+    uint8_t pm = SWD_UnLock(ce); if(!pm) pm = SWD_UnLock(ce);
+    if(pm == 2) {   /* nur im read-only-Modus moeglich: Chip ist gesperrt (SWDID 0x3E) */
+        fprintf(stderr, "ftdude: chip is locked (SWDID 0x3E) -- non-destructive read impossible.\n"
+                        "        Unlocking erases the whole chip; after any ftdude flash it stays\n"
+                        "        unlocked (0x3F) and reads become non-destructive.\n");
+        g_detected = 0; return -1;
+    }
+    if(g_readonly && pm == 1) fprintf(stderr, "LGT read-only session (chip already unlocked, no erase)\n");
+    g_detected = (pm == 1) ? 1 : 0;
+    return (pm == 1) ? 0 : -1;
+}
+static int guid_plausible(const uint8_t g[4]) {
+    int z = 1, f = 1;
+    for(int i = 0; i < 4; i++) { if(g[i] != 0x00) z = 0; if(g[i] != 0xFF) f = 0; }
+    return !(z || f);
 }
 static int lgt_detect(Programmer* pg, uint8_t sig[3]) {
-    (void)pg; uint8_t id[4];
+    (void)pg; uint8_t id[4], guid[4];
     int ok = swd_reset_and_find(id);
     sig[0] = 0x1E; sig[1] = 0x95; sig[2] = ok ? 0x0F : 0x00;
+    if(ok) {
+        fprintf(stderr, "LGT SWDID: %02X %02X %02X %02X (%s)\n", id[0], id[1], id[2], id[3],
+                id[0] == 0x3F ? "unlocked" : "locked");
+        SWD_SWDEN();
+        SWD_ReadGUID(guid);
+        if(!guid_plausible(guid) && id[0] == 0x3F) {   /* offener Chip: Prog-Mode ohne Erase, dann erneut */
+            if(SWD_UnLock(0) == 1) { SWD_ReadGUID(guid); SWD_exit(); }
+        }
+        if(guid_plausible(guid))
+            fprintf(stderr, "LGT GUID : %02X %02X %02X %02X\n", guid[0], guid[1], guid[2], guid[3]);
+        else
+            fprintf(stderr, "LGT GUID : not readable %s\n",
+                    id[0] == 0x3E ? "while locked (unlock would erase the chip)" : "(unexpected response)");
+    }
     RSTN_HI(); PINS(); RSTN_REL(); FLUSH();
     return ok ? 0 : -1;
 }

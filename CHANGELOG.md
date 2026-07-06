@@ -6,6 +6,49 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.5.0 — 2026-07-06 (MINOR)
+
+Explicit LGT unlock.
+
+- New `--unlock` flag (LGT transports only): deliberately opens a locked
+  chip (SWDID 0x3E) via the full unlock sequence -- which, by chip design,
+  **erases the entire flash** -- and confirms by re-reading the SWDID
+  non-destructively afterwards. Rejected on non-LGT transports; honours
+  `-n` (dry-run). This complements the 1.4.0 read-only guard: reads never
+  unlock implicitly, `--unlock` is the single, explicit way to do it
+  without flashing something.
+- The separated flash-then-dump workflow needs no extra steps: any
+  `--flash` leaves the chip unlocked (0x3F); a later `--dump` or `--verify`
+  run enters read-only (no erase).
+- Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29; CLI
+  paths (usage, non-LGT rejection, dry-run, no-target error, no implicit
+  `--id` default) against the stub. Pending on hardware: 0x3F persistence
+  across a power cycle and the read-only dump content.
+
+## 1.4.0 — 2026-07-06 (MINOR)
+
+LGT ID/config region and non-destructive reads.
+
+- `--id` on the `lgt*` transports now reports the full 4-byte **SWDID**, the
+  lock state (0x3E locked / 0x3F unlocked) and the 32-bit **GUID** (SWD
+  command 0xA8, ported from LGTISP). Hardware-verified: the GUID is freely
+  readable even on locked chips (0x3E) -- no unlock, no erase.
+- **Read-only sessions:** when a run contains no write/erase operation, the
+  LGT programmer enters via `SWD_UnLock(0)` — on unlocked chips (0x3F) this
+  performs **no chip erase**, making `--dump` and standalone `--verify`
+  non-destructive. The former blanket dump refusal is gone.
+- **Locked-chip guard:** `SWD_UnLock` can no longer fall through into the
+  erase path when a non-destructive session was requested; locked chips
+  (0x3E) abort with an explanatory message instead. ftdude never erases
+  implicitly on a read.
+- Research outcome (databook v1.0.5, LGTISP, lgt8fx core): the factory trim
+  values (RCMCAL/RCKCAL/VCAL) live in a hardware-loaded info block that is
+  not addressable over SWD; they are re-loaded on every reset and survive
+  the chip erase. The SWD-accessible config/ID surface is SWDID + GUID.
+- Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29; stub
+  smoke tests (no-target paths). NOT yet tested against a real LGT8F328P —
+  the 0xA8 GUID timing and the 0x3F read-only dump await hardware.
+
 ## 1.3.0 — 2026-07-06 (MINOR)
 
 Trace ergonomics (first field feedback from 1.2.0 on real hardware).

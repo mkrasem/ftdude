@@ -181,6 +181,9 @@ ftdude -c c232hd -p m328p --fuses-set EESAVE=0
 ftdude -c c232hd -p m328p --dump backup.hex
 ftdude -c c232hd -p m328p -n --flash new.hex
 ftdude -c mpsse -p m328p --id --trace       # raw transport byte trace (debug)
+ftdude -c lgt -p m328p --id                 # LGT: SWDID, lock state, GUID
+ftdude -c lgt -p m328p --unlock             # LGT: unlock a 0x3E chip (= FULL ERASE)
+ftdude -c lgt -p m328p --dump backup.hex    # LGT: non-destructive on unlocked (0x3F) chips
 ftdude -p ?
 ```
 
@@ -234,7 +237,7 @@ Because of this, ftdude will **not** work as a drop-in behind AVRDUDESS, which d
 ## Known limitations
 
 - **The LGT8F328P has no standard SPI-ISP** — its native interface is SWD/SWC. Use the `lgt*` transports for LGT parts; the SPI transports (`mpsse` / `bitbang` / `ft4222`) are for genuine AVRs.
-- **LGT dump/read is not non-destructive** — unlock always erases, so `--dump` is refused for LGT; `--id` reads only the SWDID, and verify works only right after flashing in the same session.
+- **LGT reads depend on the lock state.** On already-unlocked chips (SWDID `0x3F` — the normal state after any ftdude flash), `--dump`, `--verify` and `--id` run in a read-only session **without a chip erase**. Locked chips (`0x3E`) refuse reads with a clear message, since unlocking erases the whole chip; to open a locked chip deliberately, use the explicit `--unlock` (full erase, prints the new SWDID afterwards). *(Locked-chip guard and GUID read are hardware-verified; the 0x3F read-only dump still awaits an unlocked chip.)*
 - **`lgt4222`** is the slow "for the honour" route (~50 B/s): writing works, but verify is unreliable and address 0x00FF loses bit 0. Use `--flash --no-verify`, and `-c lgt` / `-c lgt232r` for guaranteed-correct flashing.
 - **The LGT-SWD clock is fixed** (bit-banged); `--sck` has no effect there.
 - **LGT-SWD requires an H-series chip** (FT232H / FT2232H / FT4232H / HP). The SWD init sends H-only MPSSE commands, so it will not work on an FT2232D.
@@ -265,7 +268,7 @@ See `test/hardware/README.md` for details and safety notes.
 - [x] avrdude-style `-U`, EEPROM, fuse decode, raw binary, `-D` / `-n` / `-q` / `-B`
 - [x] Cross-platform hardware and unit test suites
 - [ ] Optional Motorola S-record (`:s`) support
-- [ ] Read the LGT calibration / config region
+- [x] Read the LGT ID/config region: `--id` reports SWDID, lock state and GUID. The factory trim values (RCMCAL/RCKCAL/VCAL) live in the hardware-loaded info block, are not addressable over SWD — and survive the chip erase.
 - [x] Multi-level verbosity (`-v` protocol debug, `-vv` / `--trace` raw transport byte trace)
 
 ## Contributing
