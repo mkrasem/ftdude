@@ -108,8 +108,8 @@ static void SWD_exit(void) {
 }
 
 /* Reset-Puls + SWD-Init, dann Lese-Phase per SWDID bestimmen (Bitbang: Sweep).
- * Bis zu 4 Anlaeufe mit frischem Reset -- fuer wackelige Transporte (FT4222-GPIO);
- * die stabilen (MPSSE/Bitbang) treffen es beim ersten Anlauf und retryen nie. */
+ * Bis zu 4 Anlaeufe, jeweils mit neuem Reset-Puls -- fuer instabile Transporte (FT4222-GPIO);
+ * die stabilen (MPSSE/Bitbang) treffen es beim ersten Anlauf und wiederholen nie. */
 static int swd_reset_and_find(uint8_t id[4]) {
     int np = X->nphase ? X->nphase(X) : 1;
     for(int attempt = 0; attempt < 4; attempt++) {
