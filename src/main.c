@@ -15,7 +15,7 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.0.0"
+#define FTDUDE_VERSION "1.1.0"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -30,9 +30,12 @@ static const Reg REGS[] = {
     {"mpsse",   0, mpsse_spi_bind,   0, "AVR-ISP via MPSSE-SPI (FT2232H/C232HD/FT232H)"},
     {"c232hd",  0, mpsse_spi_bind,   0, "= mpsse"},
     {"ft2232",  0, mpsse_spi_bind,   0, "= mpsse"},
+    {"ft4232",  0, mpsse_spi_bind,   0, "= mpsse (FT4232H/HA: channel A; use -P for B)"},
+    {"ft2232d", 0, mpsse_spi_bind,   0, "= mpsse (FT2232C/D, 12 MHz base clock)"},
     {"bitbang", 0, bitbang_spi_bind, 0, "AVR-ISP via Sync-Bitbang (FT232R/UM232R)"},
     {"um232r",  0, bitbang_spi_bind, 0, "= bitbang"},
     {"ft232r",  0, bitbang_spi_bind, 0, "= bitbang"},
+    {"ft245r",  0, bitbang_spi_bind, 0, "= bitbang (D0..D3 instead of TXD/RXD/RTS/CTS)"},
     {"ft4222",  0, ft4222_spi_bind,  0, "AVR-ISP via FT4222 HW-SPI"},
     {"lgt",     1, 0, lgt_bind,      "LGT8F328P via proprietary SWD (MPSSE-GPIO, C232HD)"},
     {"c232hd_lgt", 1, 0, lgt_bind,   "= lgt"},

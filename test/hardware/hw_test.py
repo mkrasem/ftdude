@@ -99,7 +99,7 @@ class T:
 
 
 def _run(argv):
-    p = subprocess.run([FTDUDE] + argv, stdout=subprocess.PIPE,
+    p = subprocess.run(FTDUDE + argv, stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, universal_newlines=True, errors="replace")
     return (p.stdout or "") + (p.stderr or ""), p.returncode
 
@@ -116,7 +116,7 @@ def run_raw(args):
 
 def val(args):
     """ftdude mit COMMON; nur stdout, getrimmt (fuer -U ...:r:-)."""
-    p = subprocess.run([FTDUDE] + COMMON + args, stdout=subprocess.PIPE,
+    p = subprocess.run(FTDUDE + COMMON + args, stdout=subprocess.PIPE,
                        stderr=subprocess.DEVNULL, universal_newlines=True, errors="replace")
     return (p.stdout or "").strip()
 
@@ -179,14 +179,16 @@ def main():
         print("  -> mit --ftdude <pfad> angeben, z.B.:")
         print("     python hw_test.py --ftdude %s" % os.path.join('..', '..', 'build', 'Debug', 'ftdude.exe'))
         return 2
-    FTDUDE = resolved
+    # .py targets (e.g. mock_ftdude.py) are launched through the Python
+    # interpreter -- required on Windows and on noexec filesystems.
+    FTDUDE = [sys.executable, resolved] if resolved.lower().endswith(".py") else [resolved]
     COMMON = ["-p", a.part] + (["-c", a.prog] if a.prog else []) + ["--sck", str(a.sck)]
     pflag = (["-c", a.prog] if a.prog else [])
 
     os.chdir(HERE)  # relative Pfade zeigen ins Testverzeichnis; haelt -U-Dateiargumente frei von Laufwerksbuchstaben
 
     print(col("ftdude HW-Test (Part=%s, Prog=%s, SCK=%dkHz)" % (a.part, a.prog or "auto", a.sck), "white"))
-    print("ftdude: " + FTDUDE)
+    print("ftdude: " + " ".join(FTDUDE))
 
     # ---------- Preflight ----------
     sec("Preflight")

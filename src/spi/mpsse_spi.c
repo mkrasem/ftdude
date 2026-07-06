@@ -1,4 +1,5 @@
-/* MPSSE-SPI-Transport (FT2232H / C232HD / FT232H). Echtes 4-Draht-SPI:
+/* MPSSE-SPI-Transport (FT2232H / C232HD / FT232H / FT4232H(A) / FT2232D /
+ * HP-Serie FT2x3xHP+FT4x3xHP). Echtes 4-Draht-SPI:
  * 0x31 taktet 4 Bytes rein+raus, 0x11 nur raus (Batch fuer Page-Loads).
  * SCK muss < F_CPU/4 bleiben. Portiert aus ft2232_avrisp (hardware-bestaetigt).
  *
@@ -10,6 +11,7 @@
  *   3V3 (rot) -> ICSP 2 (VCC)   GND (schwarz) -> ICSP 6 */
 #include "spi.h"
 #include "ftd2xx.h"
+#include "ftdi/ftdi_compat.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -21,6 +23,14 @@
 #define DIRM (SCKb | MOSI | RESN)   /* MISO = Eingang */
 
 typedef struct { FT_HANDLE h; UCHAR gval, gdir; unsigned char buf[65536]; int blen; } Mp;
+
+/* Chiptyp des Index i ermitteln (fuer die 2232D-Taktweiche). */
+static DWORD mpsse_dev_type(int i) {
+    DWORD fl, ty = FT_DEVICE_232H, id, lo; char ser[64], desc[128]; FT_HANDLE hh;
+    if(FT_GetDeviceInfoDetail((DWORD)i, &fl, &ty, &id, &lo, ser, desc, &hh) != FT_OK)
+        return FT_DEVICE_232H;   /* im Zweifel H-Verhalten */
+    return ty;
+}
 
 static void put(Mp* m, unsigned char b) { if(m->blen < (int)sizeof(m->buf)) m->buf[m->blen++] = b; }
 static void mp_flush(SpiXport* x) {
@@ -34,21 +44,26 @@ static int find_mpsse(void) {
     if(FT_CreateDeviceInfoList(&n) != FT_OK || n == 0) { fprintf(stderr, "ftdude: no FTDI devices\n"); return -1; }
     for(i = 0; i < n; i++) {
         if(FT_GetDeviceInfoDetail(i, &fl, &ty, &id, &lo, ser, desc, &hh) != FT_OK) continue;
-        if(ty != FT_DEVICE_2232H && ty != FT_DEVICE_232H) continue;
+        if(!FTDUDE_IS_MPSSE_TYPE(ty)) continue;
         size_t L = strlen(desc);
-        if(ty == FT_DEVICE_2232H && L >= 2 && desc[L-1] == 'B' && desc[L-2] == ' ') continue;  /* Kanal B */
+        if(L >= 2 && desc[L-2] == ' ' && desc[L-1] >= 'B' && desc[L-1] <= 'D') continue;  /* Kanal B..D (MPSSE-Default: A) */
         fprintf(stderr, "MPSSE FTDI: index %lu '%s' (SN '%s')\n", (unsigned long)i, desc, ser);
         return (int)i;
     }
-    fprintf(stderr, "ftdude: no FT2232H/FT232H (MPSSE) found\n"); return -1;
+    fprintf(stderr, "ftdude: no MPSSE-capable FTDI (FT232H/2232H/4232H/2232D/HP) found\n"); return -1;
 }
 
 static int mp_open(SpiXport* x, const char* sel, int sck_hz) {
     Mp* m = x->ctx; DWORD wr = 0, got = 0; unsigned char probe[2], sync = 0xAA;
     int idx = sel && *sel ? atoi(sel) : find_mpsse();
-    int khz = sck_hz > 0 ? sck_hz / 1000 : 125;
-    int div = 60000 / (2 * (khz > 0 ? khz : 125)) - 1; if(div < 0) div = 0;
     if(idx < 0) return -1;
+    /* FT2232C/D/L: MPSSE-Basistakt 12 MHz, /5-Kommando existiert nicht. */
+    int is_d  = (mpsse_dev_type(idx) == FT_DEVICE_2232C);
+    int base  = is_d ? 12000 : 60000;                 /* kHz */
+    int khz = sck_hz > 0 ? sck_hz / 1000 : 125;
+    if(khz <= 0) khz = 125;
+    if(is_d && khz > 6000) khz = 6000;                /* 2232D-Maximum */
+    int div = base / (2 * khz) - 1; if(div < 0) div = 0;
     if(FT_Open(idx, &m->h) != FT_OK) { fprintf(stderr, "ftdude: FT_Open(%d) failed\n", idx); return -1; }
     FT_SetBitMode(m->h, 0x00, FT_BITMODE_RESET);
     FT_SetBitMode(m->h, 0x00, FT_BITMODE_MPSSE);
@@ -58,10 +73,10 @@ static int mp_open(SpiXport* x, const char* sel, int sck_hz) {
     FT_Purge(m->h, FT_PURGE_RX | FT_PURGE_TX);
     put(m, 0xAA); mp_flush(x);                       /* MPSSE-Sync */
     FT_Read(m->h, probe, 2, &got); (void)sync; (void)wr;
-    put(m, 0x8A); put(m, 0x97); put(m, 0x8D);        /* /5 aus, adaptive aus, 3-phase aus */
+    if(!is_d) { put(m, 0x8A); put(m, 0x97); put(m, 0x8D); }  /* /5 aus, adaptive aus, 3-phase aus (nur H-Serie) */
     put(m, 0x86); put(m, (unsigned char)(div & 0xFF)); put(m, (unsigned char)(div >> 8));
     m->gval = RESN; m->gdir = DIRM; set_pins(m); mp_flush(x);
-    fprintf(stderr, "Bulk-SPI: SCK ~%d kHz\n", 60000 / ((div + 1) * 2));
+    fprintf(stderr, "Bulk-SPI: SCK ~%d kHz%s\n", base / ((div + 1) * 2), is_d ? " (FT2232D, 12 MHz base)" : "");
     return 0;
 }
 

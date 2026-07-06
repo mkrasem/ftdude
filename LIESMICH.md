@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.0.0-success)
+![Version](https://img.shields.io/badge/version-1.1.0-success)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Benutzung](#benutzung) · [English](README.md)
@@ -49,7 +49,7 @@ Anders als avrdude braucht ftdude **keine `avrdude.conf`** und keine externe Kon
 
 ### Voraussetzungen
 
-- Ein FTDI-basiertes Interface: ein **FT232H-Kabel (z. B. C232HD)**, ein FT2232H, ein FT232R / UM232R oder ein UMFT4222EV-Board.
+- Ein FTDI-basiertes Interface: ein **FT232H-Kabel (z. B. C232HD)**, ein FT2232H / FT4232H(A), ein HP-Serien-Chip (FT2x3xHP / FT4x3xHP), ein FT2232D, ein FT232R(N) / FT245R(N) / UM232R oder ein UMFT4222EV-Board.
 - Der FTDI-**D2XX**-Treiber und das **LibFT4222**-SDK.
 - Eine C-Toolchain und **CMake >= 3.15**.
 
@@ -90,8 +90,8 @@ Komfort-Flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `-
 
 | `-c` | Transport |
 |------|-----------|
-| `mpsse` / `c232hd` / `ft2232` | AVR-ISP über MPSSE-SPI (FT2232H / C232HD / FT232H) |
-| `bitbang` / `um232r` / `ft232r` | AVR-ISP über FT232R-Sync-Bitbang |
+| `mpsse` / `c232hd` / `ft2232` / `ft4232` / `ft2232d` | AVR-ISP über MPSSE-SPI (FT232H / FT2232H / FT4232H(A) / HP-Serie / FT2232D) |
+| `bitbang` / `um232r` / `ft232r` / `ft245r` | AVR-ISP über Sync-Bitbang (FT232R/RN, FT245R/RN, UM232R) |
 | `ft4222` | AVR-ISP über FT4222-Hardware-SPI |
 | `lgt` / `c232hd_lgt` | LGT8F328P über SWD (MPSSE-GPIO) |
 | `lgt232r` | LGT8F328P über SWD auf FT232R-Sync-Bitbang |
@@ -117,6 +117,29 @@ Die rote Ader des Standard-C232HD-DDHSP-0 ist 5-V-VBUS; reine 3,3-V-Targets exte
 - **`bitbang` — FT232R / UM232R an AVR-ICSP:** TXD(D0)=SCK->3, RXD(D1)=MOSI->4, RTS#(D2)=MISO->1, CTS#(D3)=RESET->5, VIO->2 (VCC), GND->6. FT232R-Bitbang deckelt bei rund 0,5-1 MHz SCK.
 - **`ft4222` — UMFT4222EV (Mode 0) an AVR-ICSP, 3,3 V:** JP5.9=SCK->3, JP5.7=MOSI->4, JP5.8=MISO->1, JP4.7=GPIO3=RESET->5, JP5.2=VOUT3V3->2 (VCC), JP4.3=GND->6. Jumper JP8 1-2 für 3,3-V-I/O setzen.
 - **`lgt` — C232HD an LGT8F328P (SWD):** orange=SWC, gelb=SWD (bidirektional), grün=RSTN, rot=VCC, schwarz=GND.
+
+#### Pinbelegung nackter Chips
+
+Die Rollenzuordnung ist immer gleich: MPSSE nutzt xDBUS0=SCK, xDBUS1=MOSI, xDBUS2=MISO, xDBUS3=RESET; Sync-Bitbang nutzt D0=SCK, D1=MOSI, D2=MISO, D3=RESET. Physische IC-Pins je Gehäuse:
+
+| Chip (Gehäuse) | SCK | MOSI | MISO | RESET |
+|---|---|---|---|---|
+| FT232H (48 LQFP/QFN) | 13 | 14 | 15 | 16 |
+| FT2232H (64) — Kanal A / B | 16 / 38 | 17 / 39 | 18 / 40 | 19 / 41 |
+| FT4232H·HA (64) — A / B | 16 / 26 | 17 / 27 | 18 / 28 | 19 / 29 |
+| FT4232H-56Q — A / B | 12 / 22 | 13 / 23 | 14 / 24 | 15 / 25 |
+| FT2232D (48 LQFP) — Kanal A | **24** | **23** | **22** | **21** |
+| FT233HP (64 LQFP/QFN) | 28 | 29 | 30 | 31 |
+| FT232HP (56 QFN) | 23 | 24 | 25 | 26 |
+
+| Chip (SSOP-28) | SCK (D0) | MOSI (D1) | MISO (D2) | RESET (D3) |
+|---|---|---|---|---|
+| FT232R / FT232RN | TXD = 1 | RXD = 5 | RTS# = 3 | CTS# = 11 |
+| FT245R / FT245RN | D0 = 1 | D1 = 5 | D2 = 3 | D3 = 11 |
+
+> **FT2232D-Falle:** Die ADBUS-Pinreihenfolge läuft *rückwärts* (24→21) gegenüber dem FT2232H (16→19). Wer nach H-Serien-Muskelgedächtnis verdrahtet, vertauscht SCK und RESET. (FT232RN im QFN-32: TXD=30, RXD=2, RTS#=32, CTS#=8.)
+
+Eval-Boards beschriften ihre Header mit den xDBUS-Signalnamen — dort genügt die Rollentabelle oben. Die IC-Pinnummern von FT4233HP/FT4232HP und FT2233HP/FT2232HP wurden hier nicht gegengeprüft — siehe DS_FT4233HP / DS_FT2233HP, Abschnitt 3.4. Quellen: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP-Datenblatt (FT_001484), DS_FT232RN, DS_FT245R(N).
 
 Die Pin-Bit-Zuordnungen stehen jeweils am Kopf der Transport-Quelldatei und lassen sich leicht ändern.
 
@@ -158,6 +181,9 @@ Deshalb funktioniert ftdude **nicht** als Drop-in hinter AVRDUDESS, das das echt
 - **LGT-Dump/Lesen ist nicht zerstörungsfrei** — Entsperren löscht immer, daher wird `--dump` für LGT verweigert; `--id` liest nur die SWDID, und Verify klappt nur direkt nach dem Flashen in derselben Session.
 - **`lgt4222`** ist die langsame "Für die Ehre"-Route (~50 B/s): Schreiben geht, aber Verify ist unzuverlässig und Adresse 0x00FF verliert Bit 0. `--flash --no-verify` nutzen, und für garantiert korrektes Flashen `-c lgt` / `-c lgt232r`.
 - **Der LGT-SWD-Takt ist fest** (bit-gebangt); `--sck` hat dort keine Wirkung.
+- **LGT-SWD braucht einen H-Serien-Chip** (FT232H / FT2232H / FT4232H / HP). Die SWD-Init sendet H-only-MPSSE-Kommandos und läuft daher nicht auf einem FT2232D.
+- **HP-Serien-Autodetect braucht einen aktuellen D2XX-Treiber**; mit älterem Treiber laufen die Chips weiterhin über explizites `-c mpsse`.
+- **FT232RN und FT245R/RN haben keinen eigenen D2XX-Typcode.** Die RN-Teile melden sich als FT232R (Drop-in); meldet die Enumeration einen unbekannten Typ, hilft explizites `-c bitbang`.
 
 ## Tests
 
