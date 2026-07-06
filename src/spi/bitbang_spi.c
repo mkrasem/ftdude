@@ -39,8 +39,10 @@ static int sb_go(void) {
     if(!b.slen) return 0;
     b.sb[b.slen++] = b.base; b.sb[b.slen++] = b.base; b.sb[b.slen++] = b.base; b.sb[b.slen++] = b.base;  /* Pad */
     FT_Purge(b.h, FT_PURGE_RX);
+    ftdude_trace("bitbang", '>', b.sb, b.slen);
     if(FT_Write(b.h, b.sb, (DWORD)b.slen, &wr) != FT_OK || (int)wr != b.slen) { b.slen = 0; return -1; }
     FT_Read(b.h, b.rb, (DWORD)b.slen, &got);
+    ftdude_trace("bitbang", '<', b.rb, (int)got);
     b.slen = 0; return 0;
 }
 static uint8_t sb_miso(int k) {
@@ -51,6 +53,7 @@ static uint8_t sb_miso(int k) {
 static void bb_reset(SpiXport* x, int high) {
     DWORD wr = 0; (void)x;
     if(high) b.base |= RESN; else b.base &= ~RESN;
+    ftdude_trace("bitbang", '>', &b.base, 1);
     FT_Write(b.h, &b.base, 1, &wr);
 }
 static void bb_flush(SpiXport* x);   /* fwd */

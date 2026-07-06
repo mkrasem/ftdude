@@ -13,6 +13,7 @@
 #include "spi.h"
 #include "ftd2xx.h"
 #include "libft4222.h"
+#include "verbose.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -34,7 +35,12 @@ static FT4222_SPIClock pick_div(int want_khz, int* actual_khz) {
 
 static void f_flush(SpiXport* x) {
     (void)x; static unsigned char rx[8192]; unsigned short got = 0;
-    if(f.blen) { FT4222_SPIMaster_SingleReadWrite(f.h, rx, f.buf, (unsigned short)f.blen, &got, TRUE); f.blen = 0; }
+    if(f.blen) {
+        ftdude_trace("ft4222", '>', f.buf, f.blen);
+        FT4222_SPIMaster_SingleReadWrite(f.h, rx, f.buf, (unsigned short)f.blen, &got, TRUE);
+        ftdude_trace("ft4222", '<', rx, (int)got);
+        f.blen = 0;
+    }
 }
 static void f_out4(SpiXport* x, const uint8_t o[4]) {
     (void)x; if(f.blen + 4 <= (int)sizeof(f.buf)) { memcpy(f.buf + f.blen, o, 4); f.blen += 4; }  /* gepuffert */
@@ -42,7 +48,9 @@ static void f_out4(SpiXport* x, const uint8_t o[4]) {
 static int f_xfer4(SpiXport* x, const uint8_t o[4], uint8_t i[4]) {
     uint16 got = 0; uint8 tx[4] = {o[0], o[1], o[2], o[3]}, rx[4] = {0, 0, 0, 0};
     f_flush(x);                                 /* Ausstehendes zuerst rausschieben */
+    ftdude_trace("ft4222", '>', tx, 4);
     if(FT4222_SPIMaster_SingleReadWrite(f.h, rx, tx, 4, &got, TRUE) != FT4222_OK || got != 4) return -1;
+    ftdude_trace("ft4222", '<', rx, 4);
     if(i) { i[0] = rx[0]; i[1] = rx[1]; i[2] = rx[2]; i[3] = rx[3]; }
     return 0;
 }
@@ -53,11 +61,17 @@ static int f_read_page(SpiXport* x, const uint8_t* cmds4, int n, uint8_t* out) {
     if(n > 128) return -1;
     f_flush(x);
     memcpy(tx, cmds4, (size_t)n * 4);
+    ftdude_trace("ft4222", '>', tx, n * 4);
     if(FT4222_SPIMaster_SingleReadWrite(f.h, rx, tx, (unsigned short)(n * 4), &got, TRUE) != FT4222_OK || (int)got != n * 4) return -1;
+    ftdude_trace("ft4222", '<', rx, n * 4);
     for(int k = 0; k < n; k++) out[k] = rx[k * 4 + 3];
     return 0;
 }
-static void f_reset(SpiXport* x, int high) { (void)x; FT4222_GPIO_Write(f.hg, GPIO_PORT3, high ? 1 : 0); }
+static void f_reset(SpiXport* x, int high) {
+    (void)x;
+    if(ftdude_verbose >= 2) fprintf(stderr, "[ft4222 rs] /RESET %s\n", high ? "release" : "assert");
+    FT4222_GPIO_Write(f.hg, GPIO_PORT3, high ? 1 : 0);
+}
 
 /* Interface A (SPI) + B (GPIO) desselben FT4222 finden (wie im Original). */
 static int find_ft4222(int* ia, int* ib) {

@@ -15,7 +15,7 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.1.0"
+#define FTDUDE_VERSION "1.2.0"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -68,7 +68,7 @@ static void usage(void) {
            "  -q                   quiet -- suppress progress/status (errors still shown)\n"
            "  -B <clock>           ISP bit clock, e.g. 125kHz / 1MHz (alias for --sck)\n"
            "  -p ?  /  -c ?        list all parts / all programmers\n"
-           "  -v, --verbose        show raw SPI/SWD handshake bytes (debug)\n"
+           "  -v, --verbose        protocol debug; -vv adds a raw transport byte trace\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
            "       fmt: i=Intel-HEX (default), r=raw binary; fuse/sig values h/d/b/o; m=immediate\n"
            "       fuses e.g.: -U hfuse:r:-:h (read -> stdout, hex) / -U hfuse:w:0xC1:m (write)\n"
@@ -264,7 +264,8 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "-F")) force = 1;
         else if(!strcmp(a, "--no-verify") || !strcmp(a, "-V")) no_verify = 1;
         else if(!strcmp(a, "--progress")) progress = 1;
-        else if(!strcmp(a, "-v") || !strcmp(a, "--verbose")) ftdude_verbose = 1;
+        else if(!strcmp(a, "-v") || !strcmp(a, "--verbose")) ftdude_verbose++;
+        else if(!strcmp(a, "-vv")) ftdude_verbose += 2;
         else if(!strcmp(a, "--list") || !strcmp(a, "-h") || !strcmp(a, "--help")) { usage(); return 0; }
         else { fprintf(stderr, "ftdude: unknown option '%s' (try -h)\n", a); return 2; }
     }

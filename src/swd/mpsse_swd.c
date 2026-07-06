@@ -8,6 +8,7 @@
  *   3V3 (rot) -> Target VCC   GND (schwarz) -> Target GND */
 #include "prog/lgt_swd.h"
 #include "ftd2xx.h"
+#include "verbose.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +21,7 @@ typedef struct { FT_HANDLE h; unsigned char cmd[65536]; int clen; int nsamp; } M
 static M m;
 
 static void put(unsigned char c){ if(m.clen < (int)sizeof(m.cmd)) m.cmd[m.clen++] = c; }
-static void m_flush(SwdXport* x){ (void)x; DWORD wr=0; if(m.clen){ FT_Write(m.h,m.cmd,(DWORD)m.clen,&wr); m.clen=0; } }
+static void m_flush(SwdXport* x){ (void)x; DWORD wr=0; if(m.clen){ ftdude_trace("swd-mpsse", '>', m.cmd, m.clen); FT_Write(m.h,m.cmd,(DWORD)m.clen,&wr); m.clen=0; } }
 static void m_emit(SwdXport* x, int swc, int swd, int swd_out, int rstn, int rstn_out){
     unsigned char gval=(unsigned char)((swc?SWC:0)|(swd?SWDb:0)|(rstn?RSTN:0));
     unsigned char gdir=(unsigned char)(SWC|(swd_out?SWDb:0)|(rstn_out?RSTN:0));
@@ -31,10 +32,12 @@ static void m_sample(SwdXport* x){ (void)x; put(0x81); m.nsamp++; }
 static int m_exec(SwdXport* x, uint8_t* bits, int maxbits){
     (void)x; static unsigned char rd[4096]; DWORD wr=0, got=0; int ns=m.nsamp;
     put(0x87);
+    ftdude_trace("swd-mpsse", '>', m.cmd, m.clen);
     if(FT_Write(m.h,m.cmd,(DWORD)m.clen,&wr)!=FT_OK){ m.clen=0; m.nsamp=0; return 0; }
     m.clen=0;
     if(ns > (int)sizeof(rd)) ns=(int)sizeof(rd);
     if(FT_Read(m.h, rd, (DWORD)ns, &got)!=FT_OK){ m.nsamp=0; return 0; }
+    ftdude_trace("swd-mpsse", '<', rd, (int)got);
     int n=(int)got; if(n>maxbits) n=maxbits;
     for(int i=0;i<n;i++) bits[i]=(rd[i]&SWDb)?1:0;
     m.nsamp=0; return n;

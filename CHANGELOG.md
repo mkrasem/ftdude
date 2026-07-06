@@ -6,6 +6,22 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.2.0 — 2026-07-06 (MINOR)
+
+Multi-level verbosity.
+
+- `-v` is now a level: once = protocol debug (unchanged behaviour), twice or
+  `-vv` = additionally trace every raw transport transfer as a hex dump with
+  direction markers (`[mpsse >>] aa`, `[mpsse <<] fa ...`).
+- Instrumented transports: `mpsse`, `bitbang`, `ft4222` (incl. `/RESET`
+  GPIO lines), `swd-mpsse` (`-c lgt`), `swd-bitbang` (`-c lgt232r`).
+  `lgt4222` is deliberately untraced (GPIO wiggling, no byte stream).
+- Transfers longer than 32 bytes are truncated with a remainder counter.
+- Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29; trace
+  output validated per level and per transport against the D2XX stub,
+  including a byte-identical cross-check against an instrumented stub on
+  the FT2232D path (no 0x8A/0x97/0x8D in the trace).
+
 ## 1.1.0 — 2026-07-06 (MINOR)
 
 Broader FTDI chip coverage; no breaking changes.

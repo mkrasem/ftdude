@@ -12,6 +12,7 @@
 #include "spi.h"
 #include "ftd2xx.h"
 #include "ftdi/ftdi_compat.h"
+#include "verbose.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -35,7 +36,7 @@ static DWORD mpsse_dev_type(int i) {
 static void put(Mp* m, unsigned char b) { if(m->blen < (int)sizeof(m->buf)) m->buf[m->blen++] = b; }
 static void mp_flush(SpiXport* x) {
     Mp* m = x->ctx; DWORD wr = 0;
-    if(m->blen) { FT_Write(m->h, m->buf, (DWORD)m->blen, &wr); m->blen = 0; }
+    if(m->blen) { ftdude_trace("mpsse", '>', m->buf, m->blen); FT_Write(m->h, m->buf, (DWORD)m->blen, &wr); m->blen = 0; }
 }
 static void set_pins(Mp* m) { put(m, 0x80); put(m, m->gval); put(m, m->gdir); }
 
@@ -84,8 +85,10 @@ static int mp_xfer4(SpiXport* x, const uint8_t o[4], uint8_t i[4]) {
     Mp* m = x->ctx; unsigned char cmd[7], rx[4]; DWORD wr = 0, got = 0;
     mp_flush(x);
     cmd[0] = 0x31; cmd[1] = 0x03; cmd[2] = 0x00; cmd[3] = o[0]; cmd[4] = o[1]; cmd[5] = o[2]; cmd[6] = o[3];
+    ftdude_trace("mpsse", '>', cmd, 7);
     if(FT_Write(m->h, cmd, 7, &wr) != FT_OK || wr != 7) return -1;
     if(FT_Read(m->h, rx, 4, &got) != FT_OK || got != 4) return -1;
+    ftdude_trace("mpsse", '<', rx, 4);
     i[0] = rx[0]; i[1] = rx[1]; i[2] = rx[2]; i[3] = rx[3];
     return 0;
 }
@@ -101,8 +104,10 @@ static int mp_read_page(SpiXport* x, const uint8_t* cmds4, int n, uint8_t* out) 
         cmd[off++] = 0x31; cmd[off++] = 0x03; cmd[off++] = 0x00;
         cmd[off++] = cmds4[k*4+0]; cmd[off++] = cmds4[k*4+1]; cmd[off++] = cmds4[k*4+2]; cmd[off++] = cmds4[k*4+3];
     }
+    ftdude_trace("mpsse", '>', cmd, off);
     if(FT_Write(m->h, cmd, (DWORD)off, &wr) != FT_OK) return -1;
     if(FT_Read(m->h, rx, (DWORD)(4*n), &got) != FT_OK || (int)got != 4*n) return -1;
+    ftdude_trace("mpsse", '<', rx, 4*n);
     for(int k = 0; k < n; k++) out[k] = rx[k*4+3];
     return 0;
 }

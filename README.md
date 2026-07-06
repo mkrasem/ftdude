@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.1.0-success)
+![Version](https://img.shields.io/badge/version-1.2.0-success)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -159,6 +159,7 @@ ftdude -c c232hd -p m328p --fuses-set EESAVE=0
 # Dump flash to a file, dry-run a write, list all parts
 ftdude -c c232hd -p m328p --dump backup.hex
 ftdude -c c232hd -p m328p -n --flash new.hex
+ftdude -c mpsse -p m328p --id -vv          # raw transport byte trace (debug)
 ftdude -p ?
 ```
 
@@ -210,7 +211,7 @@ See `test/hardware/README.md` for details and safety notes.
 - [x] Cross-platform hardware and unit test suites
 - [ ] Optional Motorola S-record (`:s`) support
 - [ ] Read the LGT calibration / config region
-- [ ] Multi-level verbosity
+- [x] Multi-level verbosity (`-v` protocol debug, `-vv` raw transport byte trace)
 
 ## Contributing
 

@@ -10,6 +10,7 @@
  *   J1 Pins 1-2 bruecken: VIO = 3V3   (RTS#/D2 = Pin 3 unbenutzt) */
 #include "prog/lgt_swd.h"
 #include "ftd2xx.h"
+#include "verbose.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,8 +33,11 @@ static void raw_flush(void) {
     DWORD wr = 0, got = 0;
     if(!b.wlen) return;
     FT_Purge(b.h, FT_PURGE_RX);
-    if(FT_Write(b.h, b.wav, (DWORD)b.wlen, &wr) == FT_OK)
+    ftdude_trace("swd-bitbang", '>', b.wav, b.wlen);
+    if(FT_Write(b.h, b.wav, (DWORD)b.wlen, &wr) == FT_OK) {
         FT_Read(b.h, b.rb, (DWORD)b.wlen, &got);
+        ftdude_trace("swd-bitbang", '<', b.rb, (int)got);
+    }
     for(int s = 0; s < b.nsamp; s++) {
         int pos = b.samp[s] + b.g_rd;
         if(pos >= 0 && pos < (int)got && b.nbits < (int)sizeof(b.bits))
