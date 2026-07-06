@@ -8,15 +8,15 @@
 ![Version](https://img.shields.io/badge/version-1.3.0-success)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
-[Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Benutzung](#benutzung) · [English](README.md)
+[Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
 
 ## Inhaltsverzeichnis
 
 - [Über das Projekt](#über-das-projekt) — [Gebaut mit](#gebaut-mit) · [Funktionen](#funktionen)
 - [Erste Schritte](#erste-schritte) — [Voraussetzungen](#voraussetzungen) · [Bauen](#bauen)
-- [Benutzung](#benutzung) — [Programmer](#programmer--c) · [Verkabelung](#verkabelung) · [Beispiele](#beispiele) · [Ausführlichkeit](#ausführlichkeit-und-tracing)
+- [Verwendung](#verwendung) — [Programmer](#programmer--c) · [Verkabelung](#verkabelung) · [Beispiele](#beispiele) · [Ausführlichkeit](#ausführlichkeit-und-tracing)
 - [avrdude-Kompatibilität](#avrdude-kompatibilität)
-- [Bekannte Grenzen](#bekannte-grenzen)
+- [Bekannte Einschränkungen](#bekannte-einschränkungen)
 - [Tests](#tests)
 - [Roadmap](#roadmap)
 - [Mitmachen](#mitmachen)
@@ -42,7 +42,7 @@ Anders als avrdude braucht ftdude **keine `avrdude.conf`** und keine externe Kon
 - **Fuse** lesen plus **modellspezifische Dekodierung** für ~199 AVR-Typen; Fuse-Bits **über Namen** setzen (`--fuses-set EESAVE=0`)
 - Signatur lesen, Chip-Erase, Trockenlauf (`-n`), still (`-q`), konfigurierbarer ISP-Takt (`-B`)
 - Mehrere `-U`-Operationen pro Aufruf; saubere stdout/stderr-Trennung im avrdude-Stil
-- **Auto-Erkennung**: hängt genau ein FTDI dran, darf `-c` entfallen
+- **Auto-Erkennung**: ist genau ein FTDI angeschlossen, kann `-c` entfallen
 - Sechs Transporte: MPSSE-SPI, FT232R-Sync-Bitbang und FT4222-Hardware-SPI (AVR-ISP); LGT-SWD über jeden davon
 
 ## Erste Schritte
@@ -76,7 +76,7 @@ cmake --build build
 
 Das Executable landet in `build/Debug/ftdude.exe` (Windows) bzw. `build/ftdude` (Linux). Liegt das FTDI-SDK unter Linux woanders, `-DFT4222_ROOT=/pfad` setzen.
 
-## Benutzung
+## Verwendung
 
 ```
 ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<datei>[:<fmt>]
@@ -114,7 +114,7 @@ Die rote Ader des Standard-C232HD-DDHSP-0 ist 5-V-VBUS; reine 3,3-V-Targets exte
 
 #### Andere Transporte
 
-- **`bitbang` — FT232R / UM232R an AVR-ICSP:** TXD(D0)=SCK->3, RXD(D1)=MOSI->4, RTS#(D2)=MISO->1, CTS#(D3)=RESET->5, VIO->2 (VCC), GND->6. FT232R-Bitbang deckelt bei rund 0,5-1 MHz SCK.
+- **`bitbang` — FT232R / UM232R an AVR-ICSP:** TXD(D0)=SCK->3, RXD(D1)=MOSI->4, RTS#(D2)=MISO->1, CTS#(D3)=RESET->5, VIO->2 (VCC), GND->6. FT232R-Bitbang erreicht maximal rund 0,5–1 MHz SCK.
 - **`ft4222` — UMFT4222EV (Mode 0) an AVR-ICSP, 3,3 V:** JP5.9=SCK->3, JP5.7=MOSI->4, JP5.8=MISO->1, JP4.7=GPIO3=RESET->5, JP5.2=VOUT3V3->2 (VCC), JP4.3=GND->6. Jumper JP8 1-2 für 3,3-V-I/O setzen.
 - **`lgt` — C232HD an LGT8F328P (SWD):** orange=SWC, gelb=SWD (bidirektional), grün=RSTN, rot=VCC, schwarz=GND.
 
@@ -173,12 +173,12 @@ ftdude kennt drei Ausgabestufen:
 | 1 | `-v` | Protokoll-Diagnose: ISP-Connect-Versuche, Bitbang-Lesephasen-Kalibrierung (`RD_DELAY`) |
 | 2 | `-vv` / `--trace` | zusätzlich ein roher Byte-Trace jedes Transport-Transfers |
 
-`-v` stapelt generisch (`-v -v`, `-vvv`, `-vvvv` funktionieren alle; Stufen
-über 2 verhalten sich derzeit wie 2), und `--trace` hebt schlicht auf
-Stufe 2 — nimm, was sich besser liest.
+Mehrfaches `-v` addiert sich (`-v -v`, `-vvv`, `-vvvv` funktionieren alle; Stufen
+über 2 verhalten sich derzeit wie 2), und `--trace` setzt schlicht
+Stufe 2 — je nachdem, was sich besser liest.
 
 Der Trace zeigt jedes Schreiben an (`>>`) und Lesen vom (`<<`) FTDI-Treiber,
-getaggt pro Transport (`mpsse`, `bitbang`, `ft4222`, `swd-mpsse`,
+je Transport gekennzeichnet (`mpsse`, `bitbang`, `ft4222`, `swd-mpsse`,
 `swd-bitbang`). Kommentierter echter Mitschnitt von `--id` gegen einen
 ATmega328P am FT232H:
 
@@ -188,13 +188,13 @@ ATmega328P am FT232H:
 [mpsse >>] 31 03 00 ac 53 00 00        4-Byte-SPI-Frame: AVR-ISP Programming Enable
 [mpsse <<] ff ff 53 00                 Echo 53 in Byte 3 -> Target ist im ISP-Modus
 [mpsse >>] 31 03 00 30 00 00 00        Signatur-Byte 0 lesen
-[mpsse <<] 00 30 00 1e                 Antwort trägt das Datum im letzten Byte (1E)
+[mpsse <<] 00 30 00 1e                 Antwort liefert den Wert im letzten Byte (1E)
 ```
 
 Transfers über 32 Bytes werden mit Restzähler gekürzt (`... (+n)`);
 `[ft4222 rs]`-Zeilen markieren `/RESET`-GPIO-Wechsel am FT4222; `lgt4222`
-ist bewusst ohne Trace (GPIO-Gewackel, kein Byte-Strom). Am nützlichsten
-beim Bring-up neuer Chips oder Verkabelung: einen fehlschlagenden Trace mit
+ist bewusst ohne Trace (einzelne GPIO-Zugriffe, kein Byte-Strom). Am nützlichsten
+bei der Inbetriebnahme neuer Chips oder neuer Verkabelung: einen fehlschlagenden Trace mit
 dem gesunden Mitschnitt oben vergleichen.
 
 ## avrdude-Kompatibilität
@@ -203,22 +203,22 @@ ftdude spricht die avrdude-CLI **für seinen Bereich** (klassische AVRs über IS
 
 **Bewusst außerhalb des Umfangs** (ftdude ist FTDI + LGT, ISP + SWD):
 
-- Nicht-FTDI-Programmer (JTAG-ICE, PICkit / SNAP / Atmel-ICE, USBasp, seriell Arduino-as-ISP, ...)
+- Nicht-FTDI-Programmer (JTAG-ICE, PICkit / SNAP / Atmel-ICE, USBasp, serielles Arduino-as-ISP, ...)
 - UPDI / PDI / TPI (AVR-0/1/2, Xmega, neuere ATtiny)
 - Terminal-Modus (`-t`), Konfigdatei (`-C` / avrdude.conf), ELF-Eingabe (`:e`), die avrdude-GUI
-- Hochvolt-Programmierung, `-x` hardwarespezifische Parameter
+- Hochspannungs-Programmierung, `-x` hardwarespezifische Parameter
 
 Deshalb funktioniert ftdude **nicht** als Drop-in hinter AVRDUDESS, das das echte avrdude mit `-C avrdude.conf` und avrdudes eigenen Programmer-IDs ansteuert.
 
-## Bekannte Grenzen
+## Bekannte Einschränkungen
 
 - **Der LGT8F328P hat kein Standard-SPI-ISP** — seine native Schnittstelle ist SWD/SWC. Für LGT-Chips die `lgt*`-Transporte nutzen; die SPI-Transporte (`mpsse` / `bitbang` / `ft4222`) sind für echte AVRs.
-- **LGT-Dump/Lesen ist nicht zerstörungsfrei** — Entsperren löscht immer, daher wird `--dump` für LGT verweigert; `--id` liest nur die SWDID, und Verify klappt nur direkt nach dem Flashen in derselben Session.
+- **LGT-Dump/Lesen ist nicht zerstörungsfrei** — Entsperren löscht immer, daher wird `--dump` für LGT verweigert; `--id` liest nur die SWDID, und Verify funktioniert nur direkt nach dem Flashen in derselben Session.
 - **`lgt4222`** ist die langsame "Für die Ehre"-Route (~50 B/s): Schreiben geht, aber Verify ist unzuverlässig und Adresse 0x00FF verliert Bit 0. `--flash --no-verify` nutzen, und für garantiert korrektes Flashen `-c lgt` / `-c lgt232r`.
-- **Der LGT-SWD-Takt ist fest** (bit-gebangt); `--sck` hat dort keine Wirkung.
-- **LGT-SWD braucht einen H-Serien-Chip** (FT232H / FT2232H / FT4232H / HP). Die SWD-Init sendet H-only-MPSSE-Kommandos und läuft daher nicht auf einem FT2232D.
-- **HP-Serien-Autodetect braucht einen aktuellen D2XX-Treiber**; mit älterem Treiber laufen die Chips weiterhin über explizites `-c mpsse`.
-- **FT232RN und FT245R/RN haben keinen eigenen D2XX-Typcode.** Die RN-Teile melden sich als FT232R (Drop-in); meldet die Enumeration einen unbekannten Typ, hilft explizites `-c bitbang`.
+- **Der LGT-SWD-Takt ist fest** (Bitbang, feste Rate); `--sck` hat dort keine Wirkung.
+- **LGT-SWD braucht einen H-Serien-Chip** (FT232H / FT2232H / FT4232H / HP). Die SWD-Init sendet MPSSE-Kommandos, die nur die H-Serie kennt, und läuft daher nicht auf einem FT2232D.
+- **Die Auto-Erkennung der HP-Serie braucht einen aktuellen D2XX-Treiber**; mit älterem Treiber laufen die Chips weiterhin über explizites `-c mpsse`.
+- **FT232RN und FT245R/RN haben keinen eigenen D2XX-Typcode.** Die RN-Varianten melden sich als FT232R (Drop-in-Ersatz); meldet die Enumeration einen unbekannten Typ, hilft explizites `-c bitbang`.
 
 ## Tests
 

@@ -96,17 +96,17 @@ avr-objcopy -O binary -R .eeprom blink328.elf blink328.bin
 `0` = alle Tests bestanden, `1` = mindestens ein Fehlschlag. Am Ende steht eine
 `PASS / FAIL / SKIP`-Zusammenfassung.
 
-## Mock mode (no hardware)
+## Mock-Modus (ohne Hardware)
 
-`mock_ftdude.py` emulates an ATmega328P behind the ftdude CLI (flash, EEPROM,
-fuses, signature; state in `/tmp/mock_chip_state.json`). It exercises the
-runner and the CLI contract without any FTDI device:
+`mock_ftdude.py` bildet einen ATmega328P hinter der ftdude-CLI nach (Flash,
+EEPROM, Fuses, Signatur; Zustand in `/tmp/mock_chip_state.json`). Damit lassen
+sich Runner und CLI-Vertrag ganz ohne FTDI-Gerät prüfen:
 
 ```
 python3 hw_test.py --ftdude ./mock_ftdude.py --yes
 ```
 
-Delete `/tmp/mock_chip_state.json` for a factory-fresh mock chip.
-The Python runner detects `.py` targets and launches them via the interpreter;
-for mock mode use `hw_test.py` (the PowerShell runner expects a real
-executable).
+`/tmp/mock_chip_state.json` löschen, um den Mock-Chip auf den Werkszustand
+zurückzusetzen. Der Python-Runner erkennt `.py`-Ziele und startet sie über den
+Python-Interpreter; für den Mock-Modus daher `hw_test.py` verwenden (der
+PowerShell-Runner erwartet eine echte Executable).
