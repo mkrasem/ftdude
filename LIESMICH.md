@@ -181,9 +181,9 @@ ftdude -c c232hd -p m328p --fuses-set EESAVE=0
 ftdude -c c232hd -p m328p --dump backup.hex
 ftdude -c c232hd -p m328p -n --flash new.hex
 ftdude -c mpsse -p m328p --id --trace       # roher Transport-Byte-Trace (Debug)
-ftdude -c lgt -p m328p --id                 # LGT: SWDID, Lock-Zustand, GUID
-ftdude -c lgt -p m328p --unlock             # LGT: gesperrten (0x3E) Chip entsperren (= VOLLERASE)
-ftdude -c lgt -p m328p --dump backup.hex    # LGT: zerstörungsfrei bei entsperrten (0x3F) Chips
+ftdude -c lgt -p m328p --id                 # LGT: SWDID, Lock-Zustand, GUID (zerstörungsfrei)
+ftdude -c lgt -p m328p --dump out.hex -F    # LGT: Leseschutz brechen (1. KB weg), 0x400.. retten
+ftdude -c lgt -p m328p --crack              # LGT: derselbe crack, alleinstehend (1. KB weg)
 ftdude -p ?
 ```
 
@@ -237,7 +237,7 @@ Deshalb funktioniert ftdude **nicht** als Drop-in hinter AVRDUDESS, das das echt
 ## Bekannte Einschränkungen
 
 - **Der LGT8F328P hat kein Standard-SPI-ISP** — seine native Schnittstelle ist SWD/SWC. Für LGT-Chips die `lgt*`-Transporte nutzen; die SPI-Transporte (`mpsse` / `bitbang` / `ft4222`) sind für echte AVRs.
-- **LGT-Lesen hängt am Lock-Zustand.** Bei bereits entsperrten Chips (SWDID `0x3F` — der Normalzustand nach jedem ftdude-Flash) laufen `--dump`, `--verify` und `--id` in einer Read-only-Session **ohne Chip-Erase**. Gesperrte Chips (`0x3E`) verweigern das Lesen mit klarer Meldung, denn Entsperren löscht den gesamten Chip; zum bewussten Öffnen eines gesperrten Chips dient das explizite `--unlock` (Vollerase, meldet danach die neue SWDID). *(Schutzriegel für gesperrte Chips und GUID-Lesen sind hardware-verifiziert; der 0x3F-Read-only-Dump wartet noch auf einen entsperrten Chip.)*
+- **Der LGT8F328P sperrt bei jedem Reset wieder zu — ein zerstörungsfreies Flash-Lesen gibt es nicht.** Eine frische SWD-Session sieht den Chip immer gesperrt (SWDID `0x3E`); das flüchtige `0x3F` existiert nur *innerhalb* einer Session nach dem Entsperren und überlebt weder Reset noch Power-Cycle (hardware-bestätigt). `--id` liest SWDID und GUID zerstörungsfrei. Den Flash zurückzulesen erfordert das Brechen des Leseschutzes per `--crack` (oder `-F`), was bauartbedingt die **erste 1-KB-Seite (0x000–0x3FF) löscht** und `0x400..` wiederherstellt; die erste Seite liest sich als gelöscht. `--flash` löscht immer voll und schreibt. „Jetzt flashen, später getrennt dumpen" kann auf diesem Silizium also nicht zerstörungsfrei sein — stattdessen in derselben Flash-Session verifizieren.
 - **`lgt4222`** ist die langsame "Für die Ehre"-Route (~50 B/s): Schreiben geht, aber Verify ist unzuverlässig und Adresse 0x00FF verliert Bit 0. `--flash --no-verify` nutzen, und für garantiert korrektes Flashen `-c lgt` / `-c lgt232r`.
 - **Der LGT-SWD-Takt ist fest** (Bitbang, feste Rate); `--sck` hat dort keine Wirkung.
 - **LGT-SWD braucht einen H-Serien-Chip** (FT232H / FT2232H / FT4232H / HP). Die SWD-Init sendet MPSSE-Kommandos, die nur die H-Serie kennt, und läuft daher nicht auf einem FT2232D.
@@ -268,7 +268,7 @@ Details und Sicherheitshinweise in `test/hardware/README.md`.
 - [x] avrdude-Stil `-U`, EEPROM, Fuse-Dekodierung, rohes Binär, `-D` / `-n` / `-q` / `-B`
 - [x] Plattformübergreifende Hardware- und Unit-Testsuiten
 - [ ] Optionaler Motorola-S-Record (`:s`)
-- [x] LGT-ID-/Config-Bereich lesen: `--id` liefert SWDID, Lock-Zustand und GUID. Die Werks-Trimmwerte (RCMCAL/RCKCAL/VCAL) liegen im hardware-geladenen Info-Block, sind über SWD nicht adressierbar — und überleben den Chip-Erase.
+- [x] LGT-ID-/Config-Bereich lesen: `--id` liefert SWDID, Lock-Zustand und GUID zerstörungsfrei. Die Werks-Trimmwerte (RCMCAL/RCKCAL/VCAL) liegen in einem hardware-geladenen Info-Block, sind über SWD nicht adressierbar und überleben den Chip-Erase. Flash-Rücklesen erfordert `--crack` (opfert die erste 1-KB-Seite).
 - [x] Mehrstufige Ausführlichkeit (`-v` Protokoll-Debug, `-vv` / `--trace` roher Transport-Byte-Trace)
 
 ## Mitmachen

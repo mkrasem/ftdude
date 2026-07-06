@@ -15,14 +15,14 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.5.0"
+#define FTDUDE_VERSION "1.6.0"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
 void ft4222_spi_bind(SpiXport*);
 void avr_isp_bind(Programmer*, SpiXport*);
 void lgt_bind(Programmer*);
-void lgt_set_readonly(int);
+void lgt_set_crack(int);
 void lgt232r_bind(Programmer*);
 void lgt4222_bind(Programmer*);
 
@@ -59,7 +59,8 @@ static void usage(void) {
            "  --eeprom-verify <f>  verify EEPROM against file                [AVR-ISP only]\n"
            "  --erase              chip erase only\n"
            "  --id                 read + report signature (LGT: also SWDID + GUID) (default if no action)\n"
-           "  --unlock             LGT only: unlock the chip (= FULL CHIP ERASE; reads become non-destructive)\n"
+           "  --crack              LGT only: break read-protection to read a locked chip\n"
+           "                       (ERASES the first 1 KB / 0x000-0x3FF; the rest becomes readable)\n"
            "  --fuses              read lfuse/hfuse/efuse/lock            [AVR only]\n"
            "  --lfuse/--hfuse/--efuse/--lock <v>   write a fuse (e.g. --lfuse 0xE2) [AVR only]\n"
            "  --fuses-set NAME=0|1 ...   set fuse bits by name (e.g. EESAVE=0 SPIEN=0) [AVR only]\n"
@@ -223,7 +224,7 @@ static int parse_bitclock(const char* s) {
 
 int main(int argc, char** argv) {
     const char* c = 0; const char* p = "m328p"; const char* port = "";
-    int sck = 0, force = 0, do_id = 0, do_erase = 0, do_unlock = 0, do_fuses = 0, p_given = 0, no_verify = 0, progress = 0; MemSpec mems[8]; int nmem = 0; const char* fset[32]; int nfset = 0; int no_erase = 0;
+    int sck = 0, force = 0, do_id = 0, do_erase = 0, do_crack = 0, do_fuses = 0, p_given = 0, no_verify = 0, progress = 0; MemSpec mems[8]; int nmem = 0; const char* fset[32]; int nfset = 0; int no_erase = 0;
     static uint8_t img[65536];
     char autoport[16];
     int fuse_l = -1, fuse_h = -1, fuse_e = -1, fuse_k = -1;   /* -1 = nicht schreiben */
@@ -244,7 +245,7 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "--eeprom-dump"))   { if(!(v = need_val(argc, argv, &i, "--eeprom-dump")))   return 2; if(mem_add(mems, &nmem, 8, OP_READ,   MEM_EEPROM, 0, v)) return 2; }
         else if(!strcmp(a, "--eeprom-verify")) { if(!(v = need_val(argc, argv, &i, "--eeprom-verify"))) return 2; if(mem_add(mems, &nmem, 8, OP_VERIFY, MEM_EEPROM, 0, v)) return 2; }
         else if(!strcmp(a, "--id") || !strcmp(a, "--sig")) do_id = 1;
-        else if(!strcmp(a, "--unlock")) do_unlock = 1;
+        else if(!strcmp(a, "--crack")) do_crack = 1;
         else if(!strcmp(a, "--erase") || !strcmp(a, "-e")) do_erase = 1;
         else if(!strcmp(a, "--fuses")) do_fuses = 1;
         else if(!strcmp(a, "--fuses-set")) {
@@ -278,7 +279,7 @@ int main(int argc, char** argv) {
     if(c && !strcmp(c, "?")) { fprintf(stderr, "programmers (-c):\n"); for(unsigned i = 0; i < sizeof(REGS)/sizeof(REGS[0]); i++) fprintf(stderr, "  %-11s %s\n", REGS[i].c, REGS[i].desc); return 0; }
     int wr_fuse = (fuse_l >= 0 || fuse_h >= 0 || fuse_e >= 0 || fuse_k >= 0);
     /* keine Aktion angegeben -> ID-Check (wie avrdude ohne -U) */
-    if(nmem == 0 && !do_erase && !do_unlock && !do_id && !do_fuses && !wr_fuse && nfset == 0) do_id = 1;
+    if(nmem == 0 && !do_erase && !do_crack && !do_id && !do_fuses && !wr_fuse && nfset == 0) do_id = 1;
 
     if(ftdude_quiet) progress = 0;
     if(!ftdude_quiet) fprintf(stderr, "ftdude v" FTDUDE_VERSION "\n");
@@ -314,9 +315,25 @@ int main(int argc, char** argv) {
     Programmer pg = {0}; SpiXport xport;
     if(reg->lgt) {
         reg->pbind(&pg);
-        int wr = do_erase || do_unlock || wr_fuse || (nfset > 0);   /* Schreib-Session noetig? */
-        for(int i = 0; i < nmem; i++) if(mems[i].op == OP_WRITE) wr = 1;
-        lgt_set_readonly(!wr);                                  /* nur Lese-Ops: kein Chip-Erase */
+        int has_write = do_erase || wr_fuse || (nfset > 0);
+        int has_read  = 0;
+        for(int i = 0; i < nmem; i++) {
+            if(mems[i].op == OP_WRITE)                       has_write = 1;
+            if(mems[i].op == OP_READ || mems[i].op == OP_VERIFY) has_read = 1;
+        }
+        /* Lesen eines gesperrten LGT geht nur per crack() = 1. KB weg. Gate: --crack oder -F. */
+        if(has_read && !has_write) {
+            if(!(do_crack || force)) {
+                fprintf(stderr,
+                    "ftdude: reading a locked LGT8F328P requires breaking the read protection,\n"
+                    "        which ERASES the first 1 KB (0x000-0x3FF). The chip re-locks on every\n"
+                    "        reset, so a non-destructive dump is not possible. Re-run with --crack\n"
+                    "        (or -F) to erase the first page and recover 0x400.. anyway.\n");
+                pg.close(&pg); return 2;
+            }
+            fprintf(stderr, "WARNING: breaking read protection -- erasing the first 1 KB (0x000-0x3FF); recovering 0x400..\n");
+            lgt_set_crack(1);                                /* crack statt Voll-Erase */
+        }
     }
     else { reg->xbind(&xport); avr_isp_bind(&pg, &xport); }
 
@@ -367,16 +384,17 @@ int main(int argc, char** argv) {
             a = nmem; break;
         }
 
-    if(do_unlock) {                                  /* --unlock: LGT-only, entspricht Unlock+Vollerase */
-        if(!reg->lgt) { fprintf(stderr, "ftdude: --unlock applies to the LGT transports only (-c lgt*)\n"); pg.close(&pg); return 2; }
-        if(ftdude_dryrun) fprintf(stderr, "[dry-run] would unlock (= full chip erase on LGT)\n");
-        else {
-            fprintf(stderr, "Unlocking LGT8F328P -- this ERASES the whole chip ...\n");
-            if(pg.enter(&pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); pg.close(&pg); return 1; }
-            pg.leave(&pg);
-            uint8_t usig[3];                              /* Bestaetigung: SWDID zerstoerungsfrei nachlesen */
-            if(pg.detect) pg.detect(&pg, usig);
-            fprintf(stderr, "OK: unlocked (chip erased; SWDID should now report 0x3F)\n");
+    if(do_crack) {                                   /* --crack: LGT-only, Leseschutz brechen (1. KB weg) */
+        if(!reg->lgt) { fprintf(stderr, "ftdude: --crack applies to the LGT transports only (-c lgt*)\n"); pg.close(&pg); return 2; }
+        lgt_set_crack(1);
+        if(nmem == 0 && !do_erase && !wr_fuse && nfset == 0) {   /* alleinstehend: crack + Bestaetigung */
+            if(ftdude_dryrun) fprintf(stderr, "[dry-run] would break read protection (erases the first 1 KB on LGT)\n");
+            else {
+                fprintf(stderr, "Breaking LGT read protection -- this ERASES the first 1 KB (0x000-0x3FF) ...\n");
+                if(pg.enter(&pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); pg.close(&pg); return 1; }
+                pg.leave(&pg);
+                fprintf(stderr, "OK: first page erased, remainder readable this session (the chip re-locks on reset)\n");
+            }
         }
     }
 

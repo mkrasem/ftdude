@@ -6,24 +6,34 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
-## 1.5.0 — 2026-07-06 (MINOR)
+## 1.6.0 — 2026-07-06 (MINOR)
 
-Explicit LGT unlock.
+Corrects the LGT lock model of 1.4.0/1.5.0 after hardware testing, and adds a
+recovery read.
 
-- New `--unlock` flag (LGT transports only): deliberately opens a locked
-  chip (SWDID 0x3E) via the full unlock sequence -- which, by chip design,
-  **erases the entire flash** -- and confirms by re-reading the SWDID
-  non-destructively afterwards. Rejected on non-LGT transports; honours
-  `-n` (dry-run). This complements the 1.4.0 read-only guard: reads never
-  unlock implicitly, `--unlock` is the single, explicit way to do it
-  without flashing something.
-- The separated flash-then-dump workflow needs no extra steps: any
-  `--flash` leaves the chip unlocked (0x3F); a later `--dump` or `--verify`
-  run enters read-only (no erase).
-- Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29; CLI
-  paths (usage, non-LGT rejection, dry-run, no-target error, no implicit
-  `--id` default) against the stub. Pending on hardware: 0x3F persistence
-  across a power cycle and the read-only dump content.
+- **Hardware finding:** the LGT8F328P re-locks on *every* reset. The `0x3F`
+  ("unlocked") SWDID is only an in-session state after the unlock sequence; a
+  fresh invocation — even right after a successful `--flash`, and across a
+  power-cycle — always reads `0x3E` (verified on real hardware). The GUID,
+  by contrast, is stable and readable while locked without any unlock.
+- **Retraction:** 1.4.0's "read-only session / non-destructive dump on 0x3F"
+  and 1.5.0's `--unlock` were based on the wrong assumption that `0x3F`
+  persists. There is no non-destructive flash read on this chip.
+- The port had silently dropped LGTISP's `crack()` path (used it as a full
+  erase). Restored: `SWD_UnLock(0)` now performs `crack()` — it breaks the
+  read protection by **erasing the first 1 KB (0x000-0x3FF)** and leaves the
+  rest readable, exactly as the reference does.
+- `--dump` / `--verify` on a locked LGT are now gated: without acknowledgment
+  they refuse (with an explanation); with `--crack` or `-F` they crack (loud
+  warning), read `0x400..`, and report the first page as erased.
+- `--unlock` (1.5.0) is renamed to **`--crack`** and honestly documented as a
+  1 KB-sacrificing read-enable; standalone it cracks and notes that the chip
+  re-locks on reset. Removing `--unlock` is a same-day, pre-tag correction.
+- `--id` no longer attempts any unlock to read the GUID (it never needed one).
+- Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29; all new
+  CLI gates against the stub (refusal without -F, warning with -F, standalone
+  `--crack`, non-LGT rejection, dry-run). The crack read itself (0x400.. data,
+  first-page-erased) awaits a locked chip on the bench.
 
 ## 1.4.0 — 2026-07-06 (MINOR)
 
@@ -33,14 +43,8 @@ LGT ID/config region and non-destructive reads.
   lock state (0x3E locked / 0x3F unlocked) and the 32-bit **GUID** (SWD
   command 0xA8, ported from LGTISP). Hardware-verified: the GUID is freely
   readable even on locked chips (0x3E) -- no unlock, no erase.
-- **Read-only sessions:** when a run contains no write/erase operation, the
-  LGT programmer enters via `SWD_UnLock(0)` — on unlocked chips (0x3F) this
-  performs **no chip erase**, making `--dump` and standalone `--verify`
-  non-destructive. The former blanket dump refusal is gone.
-- **Locked-chip guard:** `SWD_UnLock` can no longer fall through into the
-  erase path when a non-destructive session was requested; locked chips
-  (0x3E) abort with an explanatory message instead. ftdude never erases
-  implicitly on a read.
+  (Note: the read-only/non-destructive-dump behaviour introduced here was
+  based on a wrong assumption and is corrected in 1.6.0 — see below.)
 - Research outcome (databook v1.0.5, LGTISP, lgt8fx core): the factory trim
   values (RCMCAL/RCKCAL/VCAL) live in a hardware-loaded info block that is
   not addressable over SWD; they are re-loaded on every reset and survive
