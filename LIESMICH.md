@@ -139,7 +139,28 @@ Die Rollenzuordnung ist immer gleich: MPSSE nutzt xDBUS0=SCK, xDBUS1=MOSI, xDBUS
 
 > **FT2232D-Falle:** Die ADBUS-Pinreihenfolge läuft *rückwärts* (24→21) gegenüber dem FT2232H (16→19). Wer nach H-Serien-Muskelgedächtnis verdrahtet, vertauscht SCK und RESET. (FT232RN im QFN-32: TXD=30, RXD=2, RTS#=32, CTS#=8.)
 
-Eval-Boards beschriften ihre Header mit den xDBUS-Signalnamen — dort genügt die Rollentabelle oben. Die IC-Pinnummern von FT4233HP/FT4232HP und FT2233HP/FT2232HP wurden hier nicht gegengeprüft — siehe DS_FT4233HP / DS_FT2233HP, Abschnitt 3.4. Quellen: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP-Datenblatt (FT_001484), DS_FT232RN, DS_FT245R(N).
+**FT4222H (QFN-32, Chip-Modus 0)** — der `ft4222`-Transport nutzt den SPI-Master plus GPIO3:
+
+| Rolle | Signal | IC-Pin | UMFT4222EV |
+|---|---|---|---|
+| SCK | SCK | 8 | JP5.9 |
+| MOSI | MOSI | 10 | JP5.7 |
+| MISO | MISO | 9 | JP5.8 |
+| RESET | GPIO3 | 16 | JP4.7 |
+
+#### SWD-Pinbelegung (LGT8F328P)
+
+Die drei `lgt*`-Routen verwenden feste Leitungen (definiert am Kopf der jeweiligen Transport-Quelldatei):
+
+| Route | SWC | SWD (bidirektional) | RSTN |
+|---|---|---|---|
+| `lgt` (MPSSE, nur H-Serie) | ADBUS0 | ADBUS1 | ADBUS2 |
+| `lgt232r` (FT232R/RN) | D0 = TXD (SSOP-Pin 1, UM232R-Pin 1) | D1 = RXD (SSOP-Pin 5, UM232R-Pin 5) | D3 = CTS# (SSOP-Pin 11, UM232R-Pin 10) |
+| `lgt4222` (FT4222H) | GPIO0 = Pin 13 (JP4.4) | GPIO1 = Pin 14 (JP4.5) | GPIO2 = Pin 15 (JP4.6) |
+
+Für nackte H-Serien-Chips gelten die ersten drei Signalspalten der MPSSE-Tabelle oben (SCK-Spalte = SWC, MOSI-Spalte = SWD, MISO-Spalte = RSTN); ADBUS3 bleibt frei. LGT-SWD läuft nur auf der H-Serie, nicht auf dem FT2232D. GPIO2 des FT4222H ist ab Werk als SUSP_OUT belegt — ftdude gibt den Pin beim Öffnen per `SetSuspendOut` frei.
+
+Eval-Boards beschriften ihre Header mit den xDBUS-Signalnamen — dort genügt die Rollentabelle oben. Die IC-Pinnummern von FT4233HP/FT4232HP und FT2233HP/FT2232HP wurden hier nicht gegengeprüft — siehe DS_FT4233HP / DS_FT2233HP, Abschnitt 3.4. Quellen: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP-Datenblatt (FT_001484), DS_FT232RN, DS_FT245R(N), DS_FT4222H, AN_184 (FT_000507), DS_UMFT4222EV.
 
 Die Pin-Bit-Zuordnungen stehen jeweils am Kopf der Transport-Quelldatei und lassen sich leicht ändern.
 

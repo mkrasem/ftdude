@@ -16,6 +16,10 @@ Trace ergonomics (first field feedback from 1.2.0 on real hardware).
   (avrdude muscle memory); levels beyond 2 currently behave like 2.
 - README/LIESMICH: new "Verbosity and tracing" section — level table, trace
   anatomy, and an annotated real-hardware capture (FT232H + ATmega328P).
+- README/LIESMICH: bare-chip pinouts extended — FT4222H (QFN-32, SPI +
+  GPIO3) and a dedicated SWD pin-mapping table for all three `lgt*` routes
+  (ADBUS0-2 / D0+D1+D3 / GPIO0-2), verified against the transport sources
+  and DS_FT4222H / AN_184.
 - Verified: clean build (0 warnings), CTest 1/1, mock suite 29/29;
   `--trace` == `-vv` == `-v -v` (identical trace output), `-vvvv` accepted,
   `-vx` still rejected as unknown.

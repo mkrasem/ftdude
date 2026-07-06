@@ -139,7 +139,28 @@ The role assignment never changes: MPSSE uses xDBUS0=SCK, xDBUS1=MOSI, xDBUS2=MI
 
 > **FT2232D caveat:** its ADBUS pin order runs *backwards* (24→21) compared to the FT2232H (16→19). Wiring from H-series muscle memory swaps SCK and RESET. (FT232RN in QFN-32: TXD=30, RXD=2, RTS#=32, CTS#=8.)
 
-Eval boards label their headers with the xDBUS signal names, so the role table above is all you need there. The FT4233HP/FT4232HP and FT2233HP/FT2232HP IC pin numbers were not cross-checked here — see DS_FT4233HP / DS_FT2233HP, section 3.4. Sources: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP datasheet (FT_001484), DS_FT232RN, DS_FT245R(N).
+**FT4222H (QFN-32, chip mode 0)** — the `ft4222` transport uses the SPI master plus GPIO3:
+
+| Role | Signal | IC pin | UMFT4222EV |
+|---|---|---|---|
+| SCK | SCK | 8 | JP5.9 |
+| MOSI | MOSI | 10 | JP5.7 |
+| MISO | MISO | 9 | JP5.8 |
+| RESET | GPIO3 | 16 | JP4.7 |
+
+#### SWD pin mapping (LGT8F328P)
+
+The three `lgt*` routes use fixed lines (defined at the top of each transport source file):
+
+| Route | SWC | SWD (bidirectional) | RSTN |
+|---|---|---|---|
+| `lgt` (MPSSE, H series only) | ADBUS0 | ADBUS1 | ADBUS2 |
+| `lgt232r` (FT232R/RN) | D0 = TXD (SSOP pin 1, UM232R pin 1) | D1 = RXD (SSOP pin 5, UM232R pin 5) | D3 = CTS# (SSOP pin 11, UM232R pin 10) |
+| `lgt4222` (FT4222H) | GPIO0 = pin 13 (JP4.4) | GPIO1 = pin 14 (JP4.5) | GPIO2 = pin 15 (JP4.6) |
+
+For bare H-series chips, reuse the first three signal columns of the MPSSE table above (SCK column = SWC, MOSI column = SWD, MISO column = RSTN); ADBUS3 stays free. LGT-SWD runs on the H series only, not on the FT2232D. GPIO2 of the FT4222H ships configured as SUSP_OUT — ftdude frees the pin on open via `SetSuspendOut`.
+
+Eval boards label their headers with the xDBUS signal names, so the role table above is all you need there. The FT4233HP/FT4232HP and FT2233HP/FT2232HP IC pin numbers were not cross-checked here — see DS_FT4233HP / DS_FT2233HP, section 3.4. Sources: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP datasheet (FT_001484), DS_FT232RN, DS_FT245R(N), DS_FT4222H, AN_184 (FT_000507), DS_UMFT4222EV.
 
 Pin bit assignments are defined at the top of each transport source file and are easy to change.
 
