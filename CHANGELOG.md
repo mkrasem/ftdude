@@ -6,6 +6,28 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.7.0 — 2026-07-07 (MINOR)
+
+Adds a fast LGT verify path — a new transport that keeps the GPIO-bitbang writes
+but reads flash through the MPSSE shift engine.
+
+- **New `-c lgtfast`:** same LGT-SWD protocol and the same GPIO-bitbang writes as
+  `-c lgt`, but the read path uses one MPSSE shift-in command per byte instead of
+  one GPIO read per bit — verify runs several times faster. Ported from a
+  hardware-verified standalone experiment (`ft2232_lgtisp_fast`).
+- **Wiring differs from `lgt`:** the shift-in samples TDI (ADBUS2), so SWD is
+  bridged across ADBUS1 (drive) + ADBUS2 (sense) and RESET moves to ADBUS3. No
+  series resistor. Documented in the README/LIESMICH wiring and SWD-mapping
+  tables.
+- **Transport abstraction:** `SwdXport` gains one optional primitive,
+  `shin(nbits)` (hardware shift-in). `rb_cmd()` uses it when a backend provides
+  it and otherwise falls back to the per-bit GPIO sample loop — the existing
+  `lgt`/`lgt232r`/`lgt4222` backends are unchanged.
+- **Notes:** 2-phase clocking, shift divisor default 150 (~200 kHz; edge ~90);
+  the read edge (−ve/+ve) is chosen via the existing `nphase`/`setphase`
+  mechanism during SWDID detection. Best over a USB hub — direct laptop ports
+  can glitch the unbuffered high-Z read windows. Bench-verify a known image.
+
 ## 1.6.0 — 2026-07-06 (MINOR)
 
 Corrects the LGT lock model of 1.4.0/1.5.0 after hardware testing, and adds a

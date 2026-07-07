@@ -15,13 +15,14 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.6.0"
+#define FTDUDE_VERSION "1.7.0"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
 void ft4222_spi_bind(SpiXport*);
 void avr_isp_bind(Programmer*, SpiXport*);
 void lgt_bind(Programmer*);
+void lgtfast_bind(Programmer*);
 void lgt_set_crack(int);
 void lgt232r_bind(Programmer*);
 void lgt4222_bind(Programmer*);
@@ -40,6 +41,7 @@ static const Reg REGS[] = {
     {"ft4222",  0, ft4222_spi_bind,  0, "AVR-ISP via FT4222 HW-SPI"},
     {"lgt",     1, 0, lgt_bind,      "LGT8F328P via proprietary SWD (MPSSE-GPIO, C232HD)"},
     {"c232hd_lgt", 1, 0, lgt_bind,   "= lgt"},
+    {"lgtfast", 1, 0, lgtfast_bind,  "= lgt but MPSSE shift-reads (fast verify; SWD on AD1+AD2, RESET on AD3)"},
     {"lgt232r", 1, 0, lgt232r_bind,  "LGT8F328P via SWD on FT232R sync-bitbang (verify slow)"},
     {"lgt4222", 1, 0, lgt4222_bind,  "LGT8F328P via SWD on FT4222 GPIO (VERY slow -- novelty)"},
 };

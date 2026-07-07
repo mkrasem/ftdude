@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.3.0-success)
+![Version](https://img.shields.io/badge/version-1.7.0-success)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -94,6 +94,7 @@ Convenience flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` 
 | `bitbang` / `um232r` / `ft232r` / `ft245r` | AVR-ISP via sync-bitbang (FT232R/RN, FT245R/RN, UM232R) |
 | `ft4222` | AVR-ISP via FT4222 hardware SPI |
 | `lgt` / `c232hd_lgt` | LGT8F328P via SWD (MPSSE-GPIO) |
+| `lgtfast` | LGT8F328P via SWD, MPSSE shift-reads (fast verify; **different wiring**) |
 | `lgt232r` | LGT8F328P via SWD on FT232R sync-bitbang |
 | `lgt4222` | LGT8F328P via SWD on FT4222 GPIO (novelty; very slow) |
 
@@ -117,6 +118,7 @@ The standard C232HD-DDHSP-0 red wire is 5 V VBUS; power 3.3 V-only targets exter
 - **`bitbang` — FT232R / UM232R to AVR ICSP:** TXD(D0)=SCK->3, RXD(D1)=MOSI->4, RTS#(D2)=MISO->1, CTS#(D3)=RESET->5, VIO->2 (VCC), GND->6. FT232R bitbang caps at roughly 0.5-1 MHz SCK.
 - **`ft4222` — UMFT4222EV (Mode 0) to AVR ICSP, 3.3 V:** JP5.9=SCK->3, JP5.7=MOSI->4, JP5.8=MISO->1, JP4.7=GPIO3=RESET->5, JP5.2=VOUT3V3->2 (VCC), JP4.3=GND->6. Set jumper JP8 1-2 for 3.3 V I/O.
 - **`lgt` — C232HD to LGT8F328P (SWD):** orange=SWC, yellow=SWD (bidirectional), green=RSTN, red=VCC, black=GND.
+- **`lgtfast` — C232HD to LGT8F328P (SWD), fast verify:** orange=SWC, **yellow _and_ green both to SWD** (bridged, no resistor), brown=RSTN, red=VCC, black=GND. The MPSSE shift-in samples ADBUS2, so SWD must reach ADBUS1 (drive) *and* ADBUS2 (sense); RESET therefore moves to ADBUS3.
 
 #### Bare-chip pinouts
 
@@ -155,8 +157,11 @@ The three `lgt*` routes use fixed lines (defined at the top of each transport so
 | Route | SWC | SWD (bidirectional) | RSTN |
 |---|---|---|---|
 | `lgt` (MPSSE, H series only) | ADBUS0 | ADBUS1 | ADBUS2 |
+| `lgtfast` (MPSSE, H series only) | ADBUS0 | ADBUS1 **+** ADBUS2 (bridged) | ADBUS3 |
 | `lgt232r` (FT232R/RN) | D0 = TXD (SSOP pin 1, UM232R pin 1) | D1 = RXD (SSOP pin 5, UM232R pin 5) | D3 = CTS# (SSOP pin 11, UM232R pin 10) |
 | `lgt4222` (FT4222H) | GPIO0 = pin 13 (JP4.4) | GPIO1 = pin 14 (JP4.5) | GPIO2 = pin 15 (JP4.6) |
+
+`lgtfast` is the same protocol as `lgt` but reads flash through the MPSSE shift engine (one command per byte instead of one GPIO read per bit), so verify runs several times faster. The shift-in samples TDI (ADBUS2), which is why SWD is bridged across ADBUS1+ADBUS2 and RESET moves to ADBUS3 — a small rewire versus `lgt`. Writes stay GPIO-bitbanged and are unchanged. New in 1.7.0; hardware-verify a known image before relying on it. Best over a USB hub (direct laptop ports can glitch the unbuffered high-Z read windows).
 
 For bare H-series chips, reuse the first three signal columns of the MPSSE table above (SCK column = SWC, MOSI column = SWD, MISO column = RSTN); ADBUS3 stays free. LGT-SWD runs on the H series only, not on the FT2232D. GPIO2 of the FT4222H ships configured as SUSP_OUT — ftdude frees the pin on open via `SetSuspendOut`.
 

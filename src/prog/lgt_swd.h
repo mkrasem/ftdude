@@ -12,6 +12,8 @@ struct SwdXport {
     void (*sample)(SwdXport*);                     /* SWD-Eingang hier abtasten */
     int  (*exec)(SwdXport*, uint8_t* bits, int maxbits);  /* flush + gesampelte Bits (0/1); Rueckgabe Anzahl */
     void (*flush)(SwdXport*);                       /* flush ohne Lesen */
+    void (*shin)(SwdXport*, int nbits);             /* optional: HW-Shift-Read von nbits Bit in EINEM Kommando
+                                                       (statt sample je Bit). NULL -> Protokoll nutzt emit/sample. */
     int  (*nphase)(SwdXport*);                      /* Anzahl Lese-Phasen (MPSSE:1, Bitbang:4); NULL=1 */
     void (*setphase)(SwdXport*, int);               /* Lese-Phase waehlen; NULL=keine */
     void (*close)(SwdXport*);
@@ -19,5 +21,6 @@ struct SwdXport {
 };
 
 void mpsse_swd_bind(SwdXport*);      /* C232HD/FT2232H MPSSE-GPIO */
+void mpsse_fast_swd_bind(SwdXport*); /* C232HD/FT2232H MPSSE: GPIO-Writes + Shift-Reads (schnell) */
 void bitbang_swd_bind(SwdXport*);    /* FT232R Sync-Bitbang */
 void ft4222_swd_bind(SwdXport*);     /* FT4222 GPIO-Bitbang (langsam) */

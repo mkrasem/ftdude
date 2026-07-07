@@ -39,7 +39,8 @@ static void rb_cmd(uint8_t start, uint8_t stop) {
     SWD_OUT();
     if(start) { SWC_LO(); swd_delay(); SWD_LO(); swd_delay(); SWC_HI(); swd_delay(); }
     SWD_IN(); swd_delay(); swd_delay();
-    for(int i = 0; i < 8; i++) { SWC_LO(); swd_delay(); SAMP(); SWC_HI(); swd_delay(); }
+    if(X->shin) { SWC_LO(); X->shin(X, 8); }     /* schnell: 8 Bit per HW-Shift, TCK vorher low */
+    else { for(int i = 0; i < 8; i++) { SWC_LO(); swd_delay(); SAMP(); SWC_HI(); swd_delay(); } }
     SWD_OUT(); SWC_LO(); if(stop) SWD_HI(); else SWD_LO(); swd_delay(); SWC_HI(); swd_delay();
 }
 static void swd_read(uint8_t* out, int n) {
@@ -195,6 +196,9 @@ static void lgt_fill(Programmer* pg) {
 static SwdXport g_xp;
 void lgt_bind(Programmer* pg) {      /* -c lgt : MPSSE-GPIO (C232HD/FT2232H) */
     memset(&g_xp, 0, sizeof(g_xp)); mpsse_swd_bind(&g_xp); X = &g_xp; lgt_fill(pg);
+}
+void lgtfast_bind(Programmer* pg) {  /* -c lgtfast : MPSSE GPIO-Writes + Shift-Reads (schnell; AD1+AD2 gebrueckt, RESET auf AD3) */
+    memset(&g_xp, 0, sizeof(g_xp)); mpsse_fast_swd_bind(&g_xp); X = &g_xp; lgt_fill(pg);
 }
 void lgt232r_bind(Programmer* pg) {  /* -c lgt232r : FT232R Sync-Bitbang */
     memset(&g_xp, 0, sizeof(g_xp)); bitbang_swd_bind(&g_xp); X = &g_xp; lgt_fill(pg);
