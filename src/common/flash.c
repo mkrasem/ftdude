@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 199309L
 #include "flash.h"
 #include "verbose.h"
+#include "common/json.h"
 #include <stdio.h>
 #include <string.h>
 #ifdef _WIN32
@@ -27,6 +28,11 @@ static int g_progress = 0;
 void flash_set_progress(int on) { g_progress = on; }
 /* Fortschrittsbalken auf stderr (in-place via \r); nur wenn --progress aktiv. */
 static void prog_bar(const char* what, uint32_t done, uint32_t total) {
+    if(ftdude_json) {
+        int jp = total ? (int)((unsigned long long)done * 100 / total) : 100;
+        fputs("{\"event\":\"progress\",\"phase\":", stdout); json_str(stdout, what);
+        fprintf(stdout, ",\"done\":%u,\"total\":%u,\"pct\":%d}\n", done, total, jp); fflush(stdout);
+    }
     if(!g_progress) return;
     const int W = 24;
     int fill = total ? (int)((unsigned long long)done * W / total) : W;

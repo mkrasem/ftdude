@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.5-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.6-orange)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -84,7 +84,7 @@ ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<file>[:<fmt>]
 
 `-p` selects the part (or `-p ?` to list all ~199; omit it to auto-detect by signature). `<mem>` is `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` is `w | r | v`, and `<fmt>` is `i` (Intel-HEX, default), `r` (raw binary), `h/d/b/o` (fuse/signature values) or `m` (immediate).
 
-Convenience flags: `--flash` / `--verify` (auto-detect input), `--dump` (Intel-HEX output), `--flash-bin` / `--dump-bin` (raw binary), `--flash-srec` / `--dump-srec` (Motorola S-record), `--flash-elf` (ELF, read-only), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
+Convenience flags: `--flash` / `--verify` (auto-detect input), `--dump` (Intel-HEX output), `--flash-bin` / `--dump-bin` (raw binary), `--flash-srec` / `--dump-srec` (Motorola S-record), `--flash-elf` (ELF, read-only), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`. `--json` streams machine-readable NDJSON results on stdout (for scripts/GUIs); the human log stays on stderr.
 
 ### Programmers (`-c`)
 
@@ -227,6 +227,9 @@ ftdude -c c232hd -p m328p --dump-srec backup.srec
 
 # ELF straight from avr-gcc — no objcopy needed (auto-detected, too)
 ftdude -c c232hd -p m328p --flash firmware.elf
+
+# Machine-readable NDJSON on stdout (human log on stderr) — for scripts/GUIs
+ftdude -c lgt -p m328p --flash fw.hex --json
 
 # Read a fuse (value to stdout), then set EESAVE by name
 ftdude -c c232hd -p m328p -U hfuse:r:-:h

@@ -8,15 +8,17 @@
 #include "common/fuse.h"
 #include "common/ihex.h"
 #include "common/led.h"
+#include "common/json.h"
 #include "ftdi/ftdi.h"
 #include "verbose.h"
 int ftdude_verbose = 0;
 int ftdude_dryrun = 0;
 int ftdude_quiet = 0;
+int ftdude_json = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.5"
+#define FTDUDE_VERSION "1.8.0-alpha.6"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -86,6 +88,7 @@ static void usage(void) {
            "  -q                   quiet -- suppress progress/status (errors still shown)\n"
            "  -B <clock>           ISP bit clock, e.g. 125kHz / 1MHz (alias for --sck)\n"
            "  --led <adbus>        status LED on a free ADBUS pin 4-7 (MPSSE low-byte path; blinks on activity)\n"
+           "  --json               machine-readable NDJSON results on stdout (human log stays on stderr)\n"
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
@@ -144,6 +147,31 @@ static void sig_out(const char* file, char fmt, const uint8_t sig[3]) {
 
 /* -U lfuse|hfuse|efuse|lock : r/w/v.  Schreiben nimmt den Wert 'immediate' aus dem file-Feld
  * (z.B. -U hfuse:w:0xC1:m). Rueckgabe: 0=ok, 1=Fehler. */
+/* ---- JSON-Ausgabe (nur bei --json; NDJSON auf stdout) ---- */
+static void j_flash(const char* action, const char* mem, const char* file, long bytes, int verified, int ok) {
+    fputs("{\"event\":\"flash\",\"action\":", stdout); json_str(stdout, action);
+    fputs(",\"memory\":", stdout); json_str(stdout, mem);
+    fputs(",\"file\":", stdout); json_str(stdout, file);
+    if(bytes >= 0) fprintf(stdout, ",\"bytes\":%ld", bytes);
+    if(verified >= 0) fprintf(stdout, ",\"verified\":%s", verified ? "true" : "false");
+    fprintf(stdout, ",\"result\":\"%s\"}\n", ok ? "ok" : "error"); fflush(stdout);
+}
+static void j_sig(const uint8_t sig[3], const char* part, int lgt) {
+    fprintf(stdout, "{\"event\":\"signature\",\"signature\":\"%02x%02x%02x\"", sig[0], sig[1], sig[2]);
+    if(part) { fputs(",\"part\":", stdout); json_str(stdout, part); } else fputs(",\"part\":null", stdout);
+    if(lgt) fputs(",\"family\":\"lgt\"", stdout);
+    fputs(",\"result\":\"ok\"}\n", stdout); fflush(stdout);
+}
+static void j_fuse(const char* name, const char* action, int value, int ok) {
+    fputs("{\"event\":\"fuse\",\"name\":", stdout); json_str(stdout, name);
+    fputs(",\"action\":", stdout); json_str(stdout, action);
+    if(value >= 0) fprintf(stdout, ",\"value\":%d,\"hex\":\"0x%02X\"", value, value);
+    fprintf(stdout, ",\"result\":\"%s\"}\n", ok ? "ok" : "error"); fflush(stdout);
+}
+static void j_event(const char* event, int ok) {
+    fprintf(stdout, "{\"event\":\"%s\",\"result\":\"%s\"}\n", event, ok ? "ok" : "error"); fflush(stdout);
+}
+
 static int fuse_op(Programmer* pg, const char* c, const MemSpec* m) {
     static const char* nm[4] = {"lfuse", "hfuse", "efuse", "lock"};
     static const char  wc[4] = {'l', 'h', 'e', 'k'};
@@ -153,10 +181,11 @@ static int fuse_op(Programmer* pg, const char* c, const MemSpec* m) {
         uint8_t fz[4];
         if(pg->enter(pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); return 1; }
         pg->read_fuses(pg, fz); pg->leave(pg);
-        if(m->op == OP_READ) { fuse_out(m->file, m->fmt, fz[idx]); return 0; }
+        if(m->op == OP_READ) { if(!ftdude_json || strcmp(m->file,"-")) fuse_out(m->file, m->fmt, fz[idx]); if(ftdude_json) j_fuse(nm[idx], "read", fz[idx], 1); return 0; }
         uint8_t want = (uint8_t)strtol(m->file, 0, 0);
-        if(fz[idx] == want) { fprintf(stderr, "OK: %s = 0x%02X\n", nm[idx], fz[idx]); return 0; }
+        if(fz[idx] == want) { fprintf(stderr, "OK: %s = 0x%02X\n", nm[idx], fz[idx]); if(ftdude_json) j_fuse(nm[idx], "verify", fz[idx], 1); return 0; }
         fprintf(stderr, "ftdude: %s mismatch: read 0x%02X, expected 0x%02X\n", nm[idx], fz[idx], want);
+        if(ftdude_json) j_fuse(nm[idx], "verify", fz[idx], 0);
         return 1;
     }
     if(!pg->write_fuse) { fprintf(stderr, "ftdude: fuse write not supported on -c %s\n", c); return 1; }
@@ -166,6 +195,7 @@ static int fuse_op(Programmer* pg, const char* c, const MemSpec* m) {
     fprintf(stderr, "Writing %s = 0x%02X\n", nm[idx], val);
     pg->write_fuse(pg, wc[idx], val); pg->leave(pg);
     fprintf(stderr, "OK: %s written\n", nm[idx]);
+    if(ftdude_json) j_fuse(nm[idx], "write", val, 1);
     return 0;
 }
 
@@ -285,6 +315,7 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "-D")) no_erase = 1;
         else if(!strcmp(a, "-n")) ftdude_dryrun = 1;
         else if(!strcmp(a, "-q")) ftdude_quiet = 1;
+        else if(!strcmp(a, "--json")) ftdude_json = 1;
         else if(!strcmp(a, "-F")) force = 1;
         else if(!strcmp(a, "--no-verify") || !strcmp(a, "-V")) no_verify = 1;
         else if(!strcmp(a, "--progress")) progress = 1;
@@ -302,6 +333,7 @@ int main(int argc, char** argv) {
     if(nmem == 0 && !do_erase && !do_crack && !do_id && !do_fuses && !wr_fuse && nfset == 0) do_id = 1;
 
     if(ftdude_quiet) progress = 0;
+    if(ftdude_json) progress = 0;   /* Progress kommt als JSON auf stdout */
     if(!ftdude_quiet) fprintf(stderr, "ftdude v" FTDUDE_VERSION "\n");
     flash_set_progress(progress);
 
@@ -414,6 +446,7 @@ int main(int argc, char** argv) {
                 if(pg.enter(&pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); pg.close(&pg); return 1; }
                 pg.leave(&pg);
                 fprintf(stderr, "OK: first page erased, remainder readable this session (the chip re-locks on reset)\n");
+                if(ftdude_json) j_event("crack", 1);
             }
         }
     }
@@ -424,6 +457,7 @@ int main(int argc, char** argv) {
             if(pg.enter(&pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); pg.close(&pg); return 1; }
             fprintf(stderr, "Chip erase ... (also clears EEPROM unless EESAVE fuse set)\n"); pg.chip_erase(&pg); pg.leave(&pg);
             fprintf(stderr, "OK: erased\n");
+            if(ftdude_json) j_event("erase", 1);
         }
     }
 
@@ -432,7 +466,7 @@ int main(int argc, char** argv) {
         if(m->kind == MEM_SIGNATURE) {                                    /* -U signature:r */
             if(m->op != OP_READ) { fprintf(stderr, "ftdude: signature is read-only\n"); rc = 1; }
             else if(pg.enter(&pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); rc = 1; }
-            else { uint8_t sig[3]; pg.read_sig(&pg, sig); pg.leave(&pg); sig_out(m->file, m->fmt, sig); }
+            else { uint8_t sig[3]; pg.read_sig(&pg, sig); pg.leave(&pg); const Part* sp = part_find_sig(sig); if(!ftdude_json || strcmp(m->file,"-")) sig_out(m->file, m->fmt, sig); if(ftdude_json) j_sig(sig, sp ? sp->name : (const char*)0, reg->lgt); }
             continue;
         }
         if(m->kind >= MEM_LFUSE) { rc = fuse_op(&pg, c, m); continue; }   /* -U lfuse/hfuse/efuse/lock:r|w|v */
@@ -443,8 +477,10 @@ int main(int argc, char** argv) {
             if(m->kind == MEM_EEPROM) {
                 if(!pg.write_eeprom) { fprintf(stderr, "ftdude: eeprom write not supported on -c %s%s\n", c, reg->lgt ? " (LGT emuliert EEPROM im Flash)" : ""); rc = 1; }
                 else rc = eeprom_write(&pg, part, img, (uint32_t)len, !no_verify, !p_given);
+                if(ftdude_json) j_flash("write", "eeprom", m->file, len, !no_verify, rc==0);
             } else {
                 rc = flash_write(&pg, part, img, (uint32_t)len, !no_verify, force, !p_given, no_erase);   /* Verify per --no-verify abschaltbar */
+                if(ftdude_json) j_flash("write", "flash", m->file, len, !no_verify, rc==0);
             }
         } else if(m->op == OP_READ) {                /* flash:r / eeprom:r */
             if(m->kind == MEM_EEPROM) {
@@ -453,13 +489,13 @@ int main(int argc, char** argv) {
                     memset(img, 0xFF, sizeof(img));
                     int nb = eeprom_read(&pg, part, img, !p_given);
                     if(nb < 0) rc = 1;
-                    else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
+                    else { if(!ftdude_json || strcmp(m->file,"-")) (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); if(ftdude_json) j_flash("read", "eeprom", m->file, nb, -1, 1); else fprintf(stderr, "Wrote %s\n", m->file); }
                 }
             } else {
                 memset(img, 0xFF, sizeof(img));
                 int nb = flash_read(&pg, part, img, !p_given);
                 if(nb < 0) rc = 1;
-                else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
+                else { if(!ftdude_json || strcmp(m->file,"-")) (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); if(ftdude_json) j_flash("read", "flash", m->file, nb, -1, 1); else fprintf(stderr, "Wrote %s\n", m->file); }
             }
         } else if(m->op == OP_VERIFY) {              /* flash:v / eeprom:v */
             long len = load_input(m->fmt, m->file, img, sizeof(img));
@@ -468,8 +504,10 @@ int main(int argc, char** argv) {
             if(m->kind == MEM_EEPROM) {
                 if(!pg.read_eeprom) { fprintf(stderr, "ftdude: eeprom read not supported on -c %s\n", c); rc = 1; }
                 else rc = eeprom_verify(&pg, part, img, (uint32_t)len, !p_given);
+                if(ftdude_json) j_flash("verify", "eeprom", m->file, len, -1, rc==0);
             } else {
                 rc = flash_verify(&pg, part, img, (uint32_t)len, !p_given);
+                if(ftdude_json) j_flash("verify", "flash", m->file, len, -1, rc==0);
             }
         }
     }
@@ -484,8 +522,10 @@ int main(int argc, char** argv) {
         if(reg->lgt) fprintf(stderr, "  -> %s\n", (sig[0] == 0x1E) ? "LGT detected (SWDID valid, non-destructive)" : "no LGT");
         else if(mp) fprintf(stderr, "  -> %s (%u KB flash)\n", mp->name, mp->flash / 1024u);
         else fprintf(stderr, "  -> unknown part\n");
+        if(ftdude_json) j_sig(sig, mp ? mp->name : (const char*)0, reg->lgt);
     }
     pg.close(&pg);
     if(!ftdude_quiet) fprintf(stderr, "ftdude done.\n");
+    if(ftdude_json) j_event("done", rc == 0);
     return rc ? 1 : 0;
 }

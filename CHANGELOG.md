@@ -6,6 +6,22 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.6 — 2026-07-08 (MINOR, pre-release)
+
+Adds a machine-readable JSON output mode -- the clean seam for scripts and a
+future GUI.
+
+- **New `--json`:** emits NDJSON result objects on stdout (one per line) while the
+  human log stays on stderr. Events: `signature`, `flash` (write/verify/read for
+  flash and eeprom, with `bytes`/`verified`/`result`), `fuse` (read/write/verify),
+  `progress` (`phase`/`done`/`total`/`pct`, streamed from the write/verify loop),
+  `erase`, `crack`, and a final `done`. Strings are JSON-escaped.
+- In this mode stdout carries only JSON: the stderr progress bar is suppressed and
+  fuse/signature values that would go to stdout become JSON instead. Dumping to
+  stdout (`-U ...:r:-`) is not supported together with `--json` -- dump to a file.
+- **New `src/common/json.{c,h}`** (`json_str` escaper); `flash.c` emits the progress
+  events, `main.c` the per-operation results.
+
 ## 1.8.0-alpha.5 — 2026-07-08 (MINOR, pre-release)
 
 Reads ELF input directly, so avr-gcc output can be flashed without an objcopy
