@@ -7,6 +7,7 @@
 #include "common/flash.h"
 #include "common/fuse.h"
 #include "common/ihex.h"
+#include "common/led.h"
 #include "ftdi/ftdi.h"
 #include "verbose.h"
 int ftdude_verbose = 0;
@@ -15,7 +16,7 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.7.0"
+#define FTDUDE_VERSION "1.8.0-alpha.1"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -72,6 +73,7 @@ static void usage(void) {
            "  -n                   dry run -- do not actually write anything\n"
            "  -q                   quiet -- suppress progress/status (errors still shown)\n"
            "  -B <clock>           ISP bit clock, e.g. 125kHz / 1MHz (alias for --sck)\n"
+           "  --led <adbus>        status LED on a free ADBUS pin 4-7 (MPSSE low-byte path; blinks on activity)\n"
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
@@ -262,6 +264,7 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "--efuse")) { if(!(v = need_val(argc, argv, &i, "--efuse"))) return 2; fuse_e = (int)strtol(v, 0, 0); }
         else if(!strcmp(a, "--lock"))  { if(!(v = need_val(argc, argv, &i, "--lock")))  return 2; fuse_k = (int)strtol(v, 0, 0); }
         else if(!strcmp(a, "--sck")) { if(!(v = need_val(argc, argv, &i, "--sck"))) return 2; sck = atoi(v) * 1000; }
+        else if(!strcmp(a, "--led")) { if(!(v = need_val(argc, argv, &i, "--led"))) return 2; led_config(atoi(v)); }
         else if(!strcmp(a, "-B")) { if(!(v = need_val(argc, argv, &i, "-B"))) return 2; sck = parse_bitclock(v); }
         else if(!strncmp(a, "-b", 2)) { if(!a[2]) { if(!(v = need_val(argc, argv, &i, "-b"))) return 2; } }   /* baud: n/a fuer SPI/SWD, geschluckt */
         else if(!strcmp(a, "-D")) no_erase = 1;

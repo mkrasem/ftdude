@@ -25,6 +25,7 @@
 #include "ftd2xx.h"
 #include "ftdi/ftdi_compat.h"
 #include "verbose.h"
+#include "common/led.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,7 +45,8 @@ static void mf_flush(SwdXport* x){ (void)x; DWORD wr=0; if(mf.clen){ ftdude_trac
 static void mf_emit(SwdXport* x, int swc, int swd, int swd_out, int rstn, int rstn_out){
     unsigned char gval=(unsigned char)((swc?SWC:0)|(swd?SWDb:0)|(rstn?RSTN:0));
     unsigned char gdir=(unsigned char)(SWC|(swd_out?SWDb:0)|(rstn_out?RSTN:0));   /* ADBUS2 nie Ausgang */
-    put(0x80); put(gval); put(gdir);
+    led_toggle();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
+    put(0x80); put((unsigned char)(gval | led_val_mask())); put((unsigned char)(gdir | led_dir_mask()));
     if(mf.clen > 60000 && mf.nbytes == 0) mf_flush(x);
 }
 static void mf_sample(SwdXport* x){ (void)x; }   /* ungenutzt: rb_cmd nimmt shin, wenn vorhanden */

@@ -6,6 +6,29 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.1 — 2026-07-08 (MINOR, pre-release)
+
+Adds an optional status LED and documents the LED wiring. Pre-release: the LED
+support currently covers only the MPSSE low-byte path, so the compatibility
+promise of the eventual 1.8.0 is not yet fully met.
+
+- **New `--led <adbus>` (pins 4-7):** drives a status LED on a free ADBUS pin via
+  the MPSSE *Set Data Bits Low Byte* word, as an activity heartbeat. Most visible
+  on the bit-banged `lgt`/`lgtfast` routes; covers `mpsse`/`ft2232`/`ft4232`/
+  `ft2232d`. **Default build is byte-identical when `--led` is absent** — the LED
+  masks are zero, so the emitted low-byte stream is unchanged.
+- **New `src/common/led.{c,h}`:** small LED-state module (`led_config`, `led_set`,
+  `led_toggle`, `led_dir_mask`, `led_val_mask`), woven into `mpsse_spi`,
+  `mpsse_swd` and `mpsse_fast_swd`.
+- **Docs:** README/LIESMICH gain the full C232HD wire-to-ADBUS reference table, a
+  Status-LED section (the stock TX/RX LEDs are UART-only and cannot indicate
+  MPSSE flashing; grey/AD4 is the free DIY pin; breakout boards expose ACBUS on
+  headers), a per-interface status-LED overview, and the `--led` implementation
+  plan.
+- **Not yet wired (planned for 1.8.0):** ACBUS high byte on H-series breakouts,
+  FT232R sync-bitbang, the FT4222 GPIO path, and explicit per-phase LED patterns
+  (distinct erase/write/verify) via a `set_led` hook in the flash layer.
+
 ## 1.7.0 — 2026-07-07 (MINOR)
 
 Adds a fast LGT verify path — a new transport that keeps the GPIO-bitbang writes

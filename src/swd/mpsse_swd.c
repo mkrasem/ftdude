@@ -9,6 +9,7 @@
 #include "prog/lgt_swd.h"
 #include "ftd2xx.h"
 #include "verbose.h"
+#include "common/led.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +26,8 @@ static void m_flush(SwdXport* x){ (void)x; DWORD wr=0; if(m.clen){ ftdude_trace(
 static void m_emit(SwdXport* x, int swc, int swd, int swd_out, int rstn, int rstn_out){
     unsigned char gval=(unsigned char)((swc?SWC:0)|(swd?SWDb:0)|(rstn?RSTN:0));
     unsigned char gdir=(unsigned char)(SWC|(swd_out?SWDb:0)|(rstn_out?RSTN:0));
-    put(0x80); put(gval); put(gdir);
+    led_toggle();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
+    put(0x80); put((unsigned char)(gval | led_val_mask())); put((unsigned char)(gdir | led_dir_mask()));
     if(m.clen > 60000 && m.nsamp == 0) m_flush(x);
 }
 static void m_sample(SwdXport* x){ (void)x; put(0x81); m.nsamp++; }

@@ -13,6 +13,7 @@
 #include "ftd2xx.h"
 #include "ftdi/ftdi_compat.h"
 #include "verbose.h"
+#include "common/led.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -38,7 +39,12 @@ static void mp_flush(SpiXport* x) {
     Mp* m = x->ctx; DWORD wr = 0;
     if(m->blen) { ftdude_trace("mpsse", '>', m->buf, m->blen); FT_Write(m->h, m->buf, (DWORD)m->blen, &wr); m->blen = 0; }
 }
-static void set_pins(Mp* m) { put(m, 0x80); put(m, m->gval); put(m, m->gdir); }
+static void set_pins(Mp* m) {
+    led_toggle();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
+    put(m, 0x80);
+    put(m, (unsigned char)(m->gval | led_val_mask()));
+    put(m, (unsigned char)(m->gdir | led_dir_mask()));
+}
 
 static int find_mpsse(void) {
     DWORD n = 0, i, fl, ty, id, lo; char ser[64], desc[128]; FT_HANDLE hh;

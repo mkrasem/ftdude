@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.7.0-success)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.1-orange)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
@@ -112,6 +112,49 @@ Komfort-Flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `-
 | schwarz | GND | 6 |
 
 Die rote Ader des Standard-C232HD-DDHSP-0 ist 5-V-VBUS; reine 3,3-V-Targets extern versorgen.
+
+**Vollständige C232HD-Ader-↔-ADBUS-Zuordnung** (Pad-Nummern und Farben nach FTDI-Datenblatt FT_000430). Die UART-Namen sind die Pad-Bezeichnungen des Datenblatts; im MPSSE-Modus sind es schlichte ADBUS-Leitungen. Die I/O-Pins sind 3,3-V-Zellen, 5-V-tolerant.
+
+| Pad | Farbe | UART-Name | ADBUS | `mpsse` ISP | `lgt` | `lgtfast` |
+|---|---|---|---|---|---|---|
+| 1 | rot | VCC | — | VCC | VCC | VCC |
+| 2 | orange | TXD | AD0 | SCK | SWC | SWC |
+| 3 | gelb | RXD | AD1 | MOSI | SWD | SWD (gebrückt) |
+| 4 | grün | RTS# | AD2 | MISO | RSTN | SWD (gebrückt) |
+| 5 | braun | CTS# | AD3 | RESET | frei | RSTN |
+| 6 | grau | DTR# | AD4 | frei | frei | frei |
+| 7 | lila | DSR# | AD5 | frei | frei | frei |
+| 8 | weiß | DCD# | AD6 | frei | frei | frei |
+| 9 | blau | RI# | AD7 | frei | frei | frei |
+| 10 | schwarz | GND | — | GND | GND | GND |
+
+Grau (DTR# / **AD4**) ist von jedem Transport ungenutzt — der natürliche Pin für eine Status-LED (siehe unten).
+
+#### Status-LED (optional, experimentell)
+
+Das Standard-C232HD hat rote/grüne LEDs in der Steckerhaube, aber sie hängen an den TXLED#/RXLED#-Ausgängen des FT232H — das sind **UART-Modus-Aktivitätssignale**: sie pulsen nicht bei MPSSE-Verkehr (SPI/SWD) und liegen nicht auf den Litzen, können also das Flashen nicht anzeigen.
+
+Für eine treibbare Statusanzeige eine LED (+ ~330 Ω nach GND) an eine freie ADBUS-Litze legen — **grau (DTR# / AD4)** ist bei jedem Transport frei. Weil AD4 im selben MPSSE-*Set-Data-Bits-Low-Byte*-Wort wie SCK/MOSI/SWD mitläuft, lässt es sich phasengenau schalten (z. B. Blinken beim Löschen, Dauerlicht beim Schreiben, Dauerlicht bei Verify-OK, schnelles Blinken bei Fehler) — mit exaktem Timing und ohne EEPROM-Änderung. Die Ausgangs-Treiberstärke ist per FT_PROG wählbar (4/8/12/16 mA, Standard 4 mA).
+
+Löt-freie Plug-and-Play-Alternative: statt des Kabels ein **FT232H-/FT2232H-Breakout** verwenden. Dort sind die ACBUS-Pins (C0–C7) auf Stiftleisten herausgeführt und softwaretreibbar (FT232H-High-Byte per *Set Data Bits High Byte* bzw. der freie zweite Kanal beim FT2232H) — eine LED (oder eine vorhandene Onboard-User-LED) steckt direkt auf einen Header-Pin.
+
+*(`--led <adbus-pin>` (Pin 4–7) ist jetzt für den **MPSSE-Low-Byte-Pfad** implementiert — ein Aktivitäts-Blinken auf FT232H/FT2232H/FT4232H/FT2232D, am deutlichsten auf den bit-gebangten `lgt`/`lgtfast`-Routen. Der Standard-Build ist byteidentisch, wenn `--led` fehlt. ACBUS-High-Byte, FT232R-Sync-Bitbang und der FT4222-GPIO-Pfad sind noch nicht angebunden.)*
+
+**Status-LED-Optionen je Interface.** Die eingebauten TX/RX-LEDs sind auf jedem Gerät UART-only, aber jedes Interface bietet freie, softwaretreibbare Pins:
+
+| Interface (Chip) | Transporte | Freie treibbare Pins | Getrieben über |
+|---|---|---|---|
+| FT232H (C232HD, Breakout) | `mpsse` `lgt` `lgtfast` | AD4–AD7, plus alle ACBUS AC0–AC7 | Set Data Bits Low / High Byte |
+| FT2232H (Mini-Modul, Breakout) | `mpsse`/`ft2232` `lgt` `lgtfast` | AD4–7, AC0–7, **und der komplette zweite Kanal** | Low-/High-Byte; Kanal B separat |
+| FT4232H / FT4232HA | `mpsse`/`ft4232` `lgt` `lgtfast` | AD4–7 des aktiven Kanals (kein High-Byte), + 3 weitere Kanäle | Low-Byte; andere Kanäle separat |
+| FT2232D | `mpsse`/`ft2232d` (nur ISP) | AD4–7, AC0–3 (12-Bit-Port), + Kanal B | Low-Byte + 4-Bit-High-Byte |
+| FT232R/RN, FT245R/RN, UM232R | `bitbang` `lgt232r` | D4–D7 (im Sync-Bitbang-Byte) | Richtungsmaske + Ausgabebyte |
+| FT4222H (UMFT4222EV) | `ft4222` `lgt4222` | freie GPIO (modusabhängig, z. B. GPIO0/1) | FT4222-GPIO-API (nicht MPSSE) |
+| HP-Serie (232HP/233HP/2232HP/4232HP) | wie die Nicht-HP-Zwillinge | wie oben je Typ | wie oben |
+
+Die H-Serie führt ACBUS über *Set Data Bits High Byte* (0x82) heraus; **FT4232H hat kein High-Byte je Kanal** (nur Low-Byte). Der **FT2232H ist am bequemsten** — ftdude treibt nur Kanal A, also sind die 16 Pins von Kanal B komplett frei für eine unabhängige LED. Der **FT4222H** ist der Sonderfall: kein MPSSE, eine LED läuft dort über die FT4222-GPIO-API auf eigenem Code-Pfad.
+
+Implementierungsplan für `--led`: Das LED-Bit ist kein einzelner Schalter — jedes Backend treibt Pins anders. Zuerst das **MPSSE-Low-Byte** (AD4–7 auf FT232H/FT2232H/FT4232H/FT2232D in einem Rutsch — der Mehrheitspfad), dann optional das ACBUS-High-Byte für H-Serien-Breakouts, danach FT232R-Sync-Bitbang und die FT4222-GPIO-API als eigene Ergänzungen.
 
 #### Andere Transporte
 
