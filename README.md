@@ -286,7 +286,7 @@ ftdude speaks the avrdude CLI **for its domain** (classic AVRs over ISP): `-c/-p
 
 - Non-FTDI programmers (JTAG-ICE, PICkit / SNAP / Atmel-ICE, USBasp, serial Arduino-as-ISP, ...)
 - UPDI / PDI / TPI (AVR-0/1/2, Xmega, newer ATtiny)
-- Terminal mode (`-t`), config file (`-C` / avrdude.conf), ELF input (`:e`), the avrdude GUI
+- Terminal mode (`-t`), config file (`-C` / avrdude.conf), the avrdude GUI
 - High-voltage programming, `-x` hardware-specific parameters
 
 Because of this, ftdude will **not** work as a drop-in behind AVRDUDESS, which drives the real avrdude with `-C avrdude.conf` and avrdude's own programmer IDs.
