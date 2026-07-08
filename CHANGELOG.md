@@ -6,6 +6,20 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.2 — 2026-07-08 (MINOR, pre-release)
+
+Adds Motorola S-record as a file format. Still a pre-release of 1.8.0 (the
+`--led` support from alpha.1 remains partial).
+
+- **New format `s` (Motorola S-record):** read and write, alongside Intel HEX
+  (`i`) and raw binary (`r`) — e.g. `-U flash:w:fw.srec:s` / `-U flash:r:out.srec:s`.
+  On read, data records S1/S2/S3 (16/24/32-bit addresses) are parsed; on write the
+  address width is chosen from the top address (S1/S2/S3 with matching S9/S8/S7
+  terminator, plus an S0 header and an S5 record count). Host round-trip verified
+  for the S1 and S2 paths.
+- **New `src/common/srec.c`:** mirrors `ihex.c`, declared in `ihex.h`. The format
+  whitelist in `cli.c` and the `--help` / README format lists gain `s`.
+
 ## 1.8.0-alpha.1 — 2026-07-08 (MINOR, pre-release)
 
 Adds an optional status LED and documents the LED wiring. Pre-release: the LED

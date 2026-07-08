@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.1-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.2-orange)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
@@ -271,7 +271,7 @@ dem gesunden Mitschnitt oben vergleichen.
 
 ## avrdude-Kompatibilität
 
-ftdude spricht die avrdude-CLI **für seinen Bereich** (klassische AVRs über ISP): `-c/-p/-P`, `-U mem:op:datei:fmt`, Formate `i`/`r`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP-Takt), mehrere `-U`, stdout/stderr-Trennung, `-p ?` / `-c ?`. `-b <baud>` wird angenommen und ignoriert.
+ftdude spricht die avrdude-CLI **für seinen Bereich** (klassische AVRs über ISP): `-c/-p/-P`, `-U mem:op:datei:fmt`, Formate `i`/`r`/`s`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP-Takt), mehrere `-U`, stdout/stderr-Trennung, `-p ?` / `-c ?`. `-b <baud>` wird angenommen und ignoriert.
 
 **Bewusst außerhalb des Umfangs** (ftdude ist FTDI + LGT, ISP + SWD):
 

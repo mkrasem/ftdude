@@ -16,7 +16,7 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.1"
+#define FTDUDE_VERSION "1.8.0-alpha.2"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -77,7 +77,7 @@ static void usage(void) {
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
-           "       fmt: i=Intel-HEX (default), r=raw binary; fuse/sig values h/d/b/o; m=immediate\n"
+           "       fmt: i=Intel-HEX (default), r=raw binary, s=Motorola S-record; fuse/sig values h/d/b/o; m=immediate\n"
            "       fuses e.g.: -U hfuse:r:-:h (read -> stdout, hex) / -U hfuse:w:0xC1:m (write)\n"
            "  (combine several ops, e.g. --flash fw.hex --eeprom ee.hex; run in order)\n\n");
     fprintf(stderr, "programmers (-c):\n");
@@ -422,7 +422,7 @@ int main(int argc, char** argv) {
         }
         if(m->kind >= MEM_LFUSE) { rc = fuse_op(&pg, c, m); continue; }   /* -U lfuse/hfuse/efuse/lock:r|w|v */
         if(m->op == OP_WRITE) {                      /* flash:w / eeprom:w */
-            long len = (m->fmt == 'r' ? bin_load(m->file, img, sizeof(img)) : ihex_load(m->file, img, sizeof(img)));
+            long len = (m->fmt == 'r' ? bin_load(m->file, img, sizeof(img)) : m->fmt == 's' ? srec_load(m->file, img, sizeof(img)) : ihex_load(m->file, img, sizeof(img)));
             if(len < 0) { rc = 1; break; }
             fprintf(stderr, "Read %ld bytes from %s\n", len, m->file);
             if(m->kind == MEM_EEPROM) {
@@ -438,16 +438,16 @@ int main(int argc, char** argv) {
                     memset(img, 0xFF, sizeof(img));
                     int nb = eeprom_read(&pg, part, img, !p_given);
                     if(nb < 0) rc = 1;
-                    else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
+                    else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
                 }
             } else {
                 memset(img, 0xFF, sizeof(img));
                 int nb = flash_read(&pg, part, img, !p_given);
                 if(nb < 0) rc = 1;
-                else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
+                else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
             }
         } else if(m->op == OP_VERIFY) {              /* flash:v / eeprom:v */
-            long len = (m->fmt == 'r' ? bin_load(m->file, img, sizeof(img)) : ihex_load(m->file, img, sizeof(img)));
+            long len = (m->fmt == 'r' ? bin_load(m->file, img, sizeof(img)) : m->fmt == 's' ? srec_load(m->file, img, sizeof(img)) : ihex_load(m->file, img, sizeof(img)));
             if(len < 0) { rc = 1; break; }
             fprintf(stderr, "Read %ld bytes from %s\n", len, m->file);
             if(m->kind == MEM_EEPROM) {
