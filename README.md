@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.6-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.9-orange)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -138,7 +138,7 @@ For a driveable status light, wire an LED (+ ~330 Ω to GND) to a spare ADBUS le
 
 Plug-and-play alternative without soldering: use an **FT232H / FT2232H breakout board** instead of the cable. There the ACBUS pins (C0–C7) are broken out on headers and driveable in software (FT232H high byte via *Set Data Bits High Byte*, or the free second channel on an FT2232H), so an LED — or an existing on-board user LED — drops straight onto a header pin.
 
-*(`--led <adbus-pin>` (pin 4–7) is now implemented for the **MPSSE low-byte path** — an activity blink on FT232H / FT2232H / FT4232H / FT2232D, most visible on the bit-banged `lgt`/`lgtfast` routes. The default build is byte-identical when `--led` is absent. ACBUS high byte, FT232R sync-bitbang and the FT4222 GPIO path are not yet wired.)*
+*(`--led <pin>` covers **all transports** since 1.8.0-alpha.7: `4-7` / `ad4-ad7` = MPSSE ADBUS (low byte), `ac0-ac7` = MPSSE ACBUS via *Set Data Bits High Byte* (H-series; FT2232D only AC0–3; rejected on FT4232H — no high byte), `d4-d7` = FT232R sync-bitbang, `g0-g3` = FT4222 GPIO (`ft4222`: g0–g2, GPIO3 is RESET; `lgt4222`: g3 only), and — **experimental** since 1.8.0-alpha.9 — `c0-c3` = FT232R CBUS bit-bang for the on-board LEDs of common adapter boards (see below). Invalid pin/transport pairings fail at open with a clear message. The default build stays byte-identical when `--led` is absent.)*
 
 **Per-interface status-LED options.** The stock TX/RX LEDs are UART-only on every device, but each interface exposes free, software-driveable pins:
 
@@ -148,13 +148,15 @@ Plug-and-play alternative without soldering: use an **FT232H / FT2232H breakout 
 | FT2232H (mini-module, breakout) | `mpsse`/`ft2232` `lgt` `lgtfast` | AD4–7, AC0–7, **and the entire second channel** | low/high byte; channel B separate |
 | FT4232H / FT4232HA | `mpsse`/`ft4232` `lgt` `lgtfast` | AD4–7 of the active channel (no high byte), + 3 other channels | low byte; other channels separate |
 | FT2232D | `mpsse`/`ft2232d` (ISP only) | AD4–7, AC0–3 (12-bit port), + channel B | low byte + 4-bit high byte |
-| FT232R/RN, FT245R/RN, UM232R | `bitbang` `lgt232r` | D4–D7 (in the sync-bitbang byte) | direction mask + output byte |
-| FT4222H (UMFT4222EV) | `ft4222` `lgt4222` | free GPIO (mode-dependent, e.g. GPIO0/1) | FT4222 GPIO API (not MPSSE) |
+| FT232R/RN, FT245R/RN, UM232R | `bitbang` `lgt232r` | D4–D7 (in the sync-bitbang byte); CBUS0–3 (experimental) | direction mask + output byte; CBUS bit-bang (0x20) |
+| FT4222H (UMFT4222EV) | `ft4222` `lgt4222` | `ft4222`: g0–g2 (GPIO3 = RESET) · `lgt4222`: g3 | FT4222 GPIO API (not MPSSE) |
 | HP series (232HP/233HP/2232HP/4232HP) | as their non-HP twins | as above per type | as above |
 
 The H-series expose ACBUS via *Set Data Bits High Byte* (0x82); **FT4232H has no per-channel high byte** (low byte only). The **FT2232H is the most convenient** — ftdude drives only channel A, so channel B's 16 pins are entirely free for an independent LED. **FT4222H** is the odd one out: no MPSSE, so a LED there runs through the FT4222 GPIO API on its own code path.
 
-Implementation plan for `--led`: the LED bit is not a single switch — each backend drives pins differently. Do the **MPSSE low byte first** (AD4–7 on FT232H/FT2232H/FT4232H/FT2232D in one go — the majority path), then optionally the ACBUS high byte for H-series breakouts, then FT232R sync-bitbang and the FT4222 GPIO API as separate additions.
+**Phase patterns** (since 1.8.0-alpha.8): during flash/EEPROM operations the LED signals the phase via the flash layer's `set_led` hook — solid on while erasing, one toggle per page while writing, half rate while verifying, quarter rate while reading. A successful run ends with the LED dark; a verify error latches it on until the run ends. Outside these operations (e.g. `--id`) the plain activity heartbeat of alpha.1 remains, decimated on buses where a toggle costs its own command (ACBUS 1/8, FT4222 GPIO 1/32). Erase, write and verify are thus distinguishable at a glance on the bench.
+
+**CBUS (experimental, 1.8.0-alpha.9):** `--led c0-c3` drives the FT232R CBUS pins via CBUS bit-bang (`FT_SetBitMode` mode 0x20) — on most adapter boards CBUS0/CBUS1 are the on-board TX/RX LEDs. Prerequisite: reprogram the pin from its factory function (TXLED#/RXLED#) to **I/O MODE** in FT_Prog (back up the EEPROM before writing). Each state change costs its own USB command, so the idle heartbeat is decimated to 1/1024; the phase patterns (one event per page) carry the display. FTDI documents CBUS bit-bang as concurrent with the **UART** only — coexistence with **sync bit-bang** is unspecified. The failure mode is loud, not silent: if the main mode drops, programming enter/verify fails at the first LED switch. Plan B in that case: re-assert sync bit-bang after every CBUS write. Test on a sacrificial chip first.
 
 #### Other transports
 
@@ -330,6 +332,9 @@ See `test/hardware/README.md` for details and safety notes.
 - [x] Motorola S-record (`:s`) read/write — data records S1/S2/S3 (1.8.0-alpha.2)
 - [x] Read the LGT ID/config region: `--id` reports SWDID, lock state and GUID non-destructively. The factory trim values (RCMCAL/RCKCAL/VCAL) live in a hardware-loaded info block, are not addressable over SWD, and survive the chip erase. Flash read-back requires `--crack` (sacrifices the first 1 KB).
 - [x] Multi-level verbosity (`-v` protocol debug, `-vv` / `--trace` raw transport byte trace)
+- [x] `--led` status LED on every transport: MPSSE low byte (AD4–7) and high byte (AC0–7), FT232R sync-bitbang (D4–7), FT4222 GPIO (1.8.0-alpha.7)
+- [x] Phase-specific LED patterns — erase/write/verify/read distinguishable, error latches — via the flash layer's `set_led` hook (1.8.0-alpha.8)
+- [x] Experimental `c0-c3` CBUS bus for the on-board LEDs of FT232R boards (CBUS bit-bang 0x20; coexistence with sync bit-bang pending bench verdict) (1.8.0-alpha.9)
 
 ## Contributing
 

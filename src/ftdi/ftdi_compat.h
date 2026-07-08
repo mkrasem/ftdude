@@ -41,6 +41,24 @@
 #define FT_DEVICE_4232HA 24
 #endif
 
+/* CBUS-Bitbang-Modus (FT232R/FT-X; auf dem FT232H nur AC5/6/8/9) -- in
+ * aelteren ftd2xx.h-Staenden nicht definiert. */
+#ifndef FT_BITMODE_CBUS_BITBANG
+#define FT_BITMODE_CBUS_BITBANG 0x20
+#endif
+
+/* 1 wenn der Typ ein MPSSE-High-Byte (ACBUS, Kommando 0x82) besitzt.
+ * FT4232H/HA/HP haben je Kanal NUR das Low-Byte. */
+#define FTDUDE_HAS_HIGH_BYTE(ty) ( \
+    (ty) == FT_DEVICE_232H   || (ty) == FT_DEVICE_2232H  || \
+    (ty) == FT_DEVICE_2232C  || \
+    (ty) == FT_DEVICE_232HP  || (ty) == FT_DEVICE_233HP  || \
+    (ty) == FT_DEVICE_2232HP || (ty) == FT_DEVICE_2233HP || \
+    (ty) == FT_DEVICE_2232HA )
+
+/* Breite des High-Bytes in Bit (FT2232C/D: nur AC0..AC3). */
+#define FTDUDE_HIGH_BYTE_BITS(ty) ((ty) == FT_DEVICE_2232C ? 4 : 8)
+
 /* 1 wenn der Typ eine MPSSE-Engine besitzt, die ftdude ansprechen kann. */
 #define FTDUDE_IS_MPSSE_TYPE(ty) ( \
     (ty) == FT_DEVICE_2232H  || (ty) == FT_DEVICE_232H   || \

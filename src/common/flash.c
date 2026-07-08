@@ -26,6 +26,12 @@ static void report(const char* what, uint32_t bytes, double secs) {
 
 static int g_progress = 0;
 void flash_set_progress(int on) { g_progress = on; }
+
+/* set_led-Hook (siehe flash.h); 0 = aus. led_ev() meldet Phasenwechsel
+ * (pulse=0) und Fortschritts-Chunks (pulse=1) an den Registrierten. */
+static void (*g_led_hook)(int phase, int pulse) = 0;
+void flash_set_led(void (*hook)(int phase, int pulse)) { g_led_hook = hook; }
+static void led_ev(int ph, int pu) { if(g_led_hook) g_led_hook(ph, pu); }
 /* Fortschrittsbalken auf stderr (in-place via \r); nur wenn --progress aktiv. */
 static void prog_bar(const char* what, uint32_t done, uint32_t total) {
     if(ftdude_json) {
@@ -68,17 +74,19 @@ int flash_write(Programmer* pg, const Part* part, const uint8_t* img, uint32_t l
     { const Part* use = check_sig(pg, part, force, autop); if(!use) { pg->leave(pg); return -1; } part = use; }
     if(ftdude_dryrun) { fprintf(stderr, "[dry-run] would write %u bytes to flash (nothing erased/written/verified)\n", len); pg->leave(pg); return 0; }
     if(no_erase) fprintf(stderr, "Skipping chip erase (-D): only 1->0 bit changes take effect\n");
-    else { fprintf(stderr, "Chip erase ... (also clears EEPROM unless EESAVE fuse set)\n"); pg->chip_erase(pg); }
+    else { led_ev(FLASH_PH_ERASE, 0); fprintf(stderr, "Chip erase ... (also clears EEPROM unless EESAVE fuse set)\n"); pg->chip_erase(pg); }
+    led_ev(FLASH_PH_WRITE, 0);
     fprintf(stderr, "Writing %u bytes ...\n", len);
     t0 = TICK();
     for(a = 0; a < len; a += part->page) {
         int n = (len - a >= (uint32_t)part->page) ? part->page : (int)(len - a);
         if(!page_empty(&img[a], n)) pg->write_page(pg, a, &img[a], n);
-        prog_bar("write", a + (uint32_t)n, len);
+        prog_bar("write", a + (uint32_t)n, len); led_ev(FLASH_PH_WRITE, 1);
     }
     fprintf(stderr, "  write:  done\n"); report("write ", len, TICK() - t0);
     if(verify) {
         uint8_t rb[256];
+        led_ev(FLASH_PH_VERIFY, 0);
         fprintf(stderr, "Verify ...\n"); t0 = TICK();
         for(a = 0; a < len; a += part->page) {
             int n = (len - a >= (uint32_t)part->page) ? part->page : (int)(len - a);
@@ -88,15 +96,17 @@ int flash_write(Programmer* pg, const Part* part, const uint8_t* img, uint32_t l
                     fprintf(stderr, "\nERROR: verify mismatch at 0x%04X: expected 0x%02X, read 0x%02X (stopping)\n",
                             (unsigned)(a + i), img[a+i], rb[i]);
                     report("verify", a + (uint32_t)i, TICK() - t0);
+                    led_ev(FLASH_PH_ERROR, 0);
                     pg->leave(pg);
                     return 1;
                 }
             }
-            prog_bar("verify", a + (uint32_t)n, len);
+            prog_bar("verify", a + (uint32_t)n, len); led_ev(FLASH_PH_VERIFY, 1);
         }
         report("verify", len, TICK() - t0);
         fprintf(stderr, "OK: %u bytes verified\n", len);
     }
+    led_ev(FLASH_PH_DONE, 0);
     pg->leave(pg);
     return bad;
 }
@@ -106,12 +116,14 @@ int flash_read(Programmer* pg, const Part* part, uint8_t* out, int autop) {
     if(pg->enter(pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); return -1; }
     { const Part* use = check_sig(pg, part, 1, autop); if(use) part = use; }
     fprintf(stderr, "Reading %u bytes ...\n", part->flash);
+    led_ev(FLASH_PH_READ, 0);
     t0 = TICK();
     for(a = 0; a < part->flash; a += part->page) {
         pg->read_page(pg, a, &out[a], part->page);
-        prog_bar("read", a + (uint32_t)part->page, part->flash);
+        prog_bar("read", a + (uint32_t)part->page, part->flash); led_ev(FLASH_PH_READ, 1);
     }
     report("read  ", part->flash, TICK() - t0);
+    led_ev(FLASH_PH_DONE, 0);
     pg->leave(pg);
     return (int)part->flash;                              /* gelesene Bytezahl (fuer ihex_save) */
 }
@@ -121,6 +133,7 @@ int flash_verify(Programmer* pg, const Part* part, const uint8_t* img, uint32_t 
     if(pg->enter(pg) != 0) { fprintf(stderr, "ftdude: entering programming mode failed\n"); return -1; }
     { const Part* use = check_sig(pg, part, 1, autop); if(use) part = use; }
     fprintf(stderr, "Verify %u bytes ...\n", len);
+    led_ev(FLASH_PH_VERIFY, 0);
     t0 = TICK();
     for(a = 0; a < len; a += part->page) {
         int n = (len - a >= (uint32_t)part->page) ? part->page : (int)(len - a);
@@ -129,12 +142,14 @@ int flash_verify(Programmer* pg, const Part* part, const uint8_t* img, uint32_t 
             fprintf(stderr, "\nERROR: verify mismatch at 0x%04X: expected 0x%02X, read 0x%02X (stopping)\n",
                     (unsigned)(a + k), img[a+k], rb[a+k]);
             report("verify", a + (uint32_t)k, TICK() - t0);
+            led_ev(FLASH_PH_ERROR, 0);
             pg->leave(pg);
             return 1;
         }
-        prog_bar("verify", a + (uint32_t)n, len);
+        prog_bar("verify", a + (uint32_t)n, len); led_ev(FLASH_PH_VERIFY, 1);
     }
     report("verify", len, TICK() - t0);
+    led_ev(FLASH_PH_DONE, 0);
     pg->leave(pg);
     fprintf(stderr, "OK: %u bytes verified\n", len);
     return 0;
@@ -153,13 +168,15 @@ int eeprom_read(Programmer* pg, const Part* part, uint8_t* out, int autop) {
     { const Part* use = check_sig(pg, part, 1, autop); if(use) part = use; }
     if(part->eeprom == 0) { fprintf(stderr, "ftdude: part %s has no EEPROM\n", part->name); pg->leave(pg); return -1; }
     fprintf(stderr, "Reading %u EEPROM bytes ...\n", part->eeprom);
+    led_ev(FLASH_PH_READ, 0);
     t0 = TICK();
     for(a = 0; a < part->eeprom; a += EE_CHUNK) {
         int n = (part->eeprom - a >= (uint32_t)EE_CHUNK) ? EE_CHUNK : (int)(part->eeprom - a);
         pg->read_eeprom(pg, a, &out[a], n);
-        prog_bar("read", a + (uint32_t)n, part->eeprom);
+        prog_bar("read", a + (uint32_t)n, part->eeprom); led_ev(FLASH_PH_READ, 1);
     }
     report("read  ", part->eeprom, TICK() - t0);
+    led_ev(FLASH_PH_DONE, 0);
     pg->leave(pg);
     return (int)part->eeprom;
 }
@@ -173,6 +190,7 @@ int eeprom_write(Programmer* pg, const Part* part, const uint8_t* img, uint32_t 
     if(len > part->eeprom) { fprintf(stderr, "  note: input %u B > EEPROM %u B, truncating\n", len, part->eeprom); len = part->eeprom; }
     if(ftdude_dryrun) { fprintf(stderr, "[dry-run] would write %u EEPROM bytes (nothing written)\n", len); pg->leave(pg); return 0; }
     uint32_t written = 0, skipped = 0;
+    led_ev(FLASH_PH_WRITE, 0);
     t0 = TICK();
     if(pg->read_eeprom) {
         /* read-modify-write: aktuelle Bytes lesen, nur geaenderte schreiben
@@ -186,14 +204,14 @@ int eeprom_write(Programmer* pg, const Part* part, const uint8_t* img, uint32_t 
         for(a = 0; a < len; a++) {
             if(img[a] != cur[a]) { pg->write_eeprom(pg, a, &img[a], 1); written++; }
             else skipped++;
-            prog_bar("write", a + 1, len);
+            prog_bar("write", a + 1, len); led_ev(FLASH_PH_WRITE, 1);
         }
     } else {
         fprintf(stderr, "Writing %u EEPROM bytes (no chip erase) ...\n", len);
         for(a = 0; a < len; a += EE_CHUNK) {
             int n = (len - a >= (uint32_t)EE_CHUNK) ? EE_CHUNK : (int)(len - a);
             pg->write_eeprom(pg, a, &img[a], n);
-            prog_bar("write", a + (uint32_t)n, len);
+            prog_bar("write", a + (uint32_t)n, len); led_ev(FLASH_PH_WRITE, 1);
         }
         written = len;
     }
@@ -201,6 +219,7 @@ int eeprom_write(Programmer* pg, const Part* part, const uint8_t* img, uint32_t 
     if(pg->read_eeprom) fprintf(stderr, "  %u changed, %u unchanged (skipped)\n", written, skipped);
     if(verify && pg->read_eeprom) {
         uint8_t rb[EE_CHUNK];
+        led_ev(FLASH_PH_VERIFY, 0);
         fprintf(stderr, "Verify ...\n"); t0 = TICK();
         for(a = 0; a < len; a += EE_CHUNK) {
             int n = (len - a >= (uint32_t)EE_CHUNK) ? EE_CHUNK : (int)(len - a);
@@ -208,13 +227,15 @@ int eeprom_write(Programmer* pg, const Part* part, const uint8_t* img, uint32_t 
             for(int i = 0; i < n; i++) if(rb[i] != img[a+i]) {
                 fprintf(stderr, "\nERROR: EEPROM verify mismatch at 0x%04X: expected 0x%02X, read 0x%02X (stopping)\n",
                         (unsigned)(a+i), img[a+i], rb[i]);
-                report("verify", a + (uint32_t)i, TICK() - t0); pg->leave(pg); return 1;
+                report("verify", a + (uint32_t)i, TICK() - t0);
+                led_ev(FLASH_PH_ERROR, 0); pg->leave(pg); return 1;
             }
-            prog_bar("verify", a + (uint32_t)n, len);
+            prog_bar("verify", a + (uint32_t)n, len); led_ev(FLASH_PH_VERIFY, 1);
         }
         report("verify", len, TICK() - t0);
         fprintf(stderr, "OK: %u EEPROM bytes verified\n", len);
     }
+    led_ev(FLASH_PH_DONE, 0);
     pg->leave(pg);
     return 0;
 }
@@ -227,6 +248,7 @@ int eeprom_verify(Programmer* pg, const Part* part, const uint8_t* img, uint32_t
     if(part->eeprom == 0) { fprintf(stderr, "ftdude: part %s has no EEPROM\n", part->name); pg->leave(pg); return -1; }
     if(len > part->eeprom) len = part->eeprom;
     fprintf(stderr, "Verify %u EEPROM bytes ...\n", len);
+    led_ev(FLASH_PH_VERIFY, 0);
     t0 = TICK();
     for(a = 0; a < len; a += EE_CHUNK) {
         int n = (len - a >= (uint32_t)EE_CHUNK) ? EE_CHUNK : (int)(len - a);
@@ -234,11 +256,13 @@ int eeprom_verify(Programmer* pg, const Part* part, const uint8_t* img, uint32_t
         for(int k = 0; k < n; k++) if(rb[a+k] != img[a+k]) {
             fprintf(stderr, "\nERROR: EEPROM verify mismatch at 0x%04X: expected 0x%02X, read 0x%02X (stopping)\n",
                     (unsigned)(a+k), img[a+k], rb[a+k]);
-            report("verify", a + (uint32_t)k, TICK() - t0); pg->leave(pg); return 1;
+            report("verify", a + (uint32_t)k, TICK() - t0);
+            led_ev(FLASH_PH_ERROR, 0); pg->leave(pg); return 1;
         }
-        prog_bar("verify", a + (uint32_t)n, len);
+        prog_bar("verify", a + (uint32_t)n, len); led_ev(FLASH_PH_VERIFY, 1);
     }
     report("verify", len, TICK() - t0);
+    led_ev(FLASH_PH_DONE, 0);
     pg->leave(pg);
     fprintf(stderr, "OK: %u EEPROM bytes verified\n", len);
     return 0;

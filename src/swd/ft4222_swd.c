@@ -15,6 +15,7 @@
 #include "prog/lgt_swd.h"
 #include "ftd2xx.h"
 #include "libft4222.h"
+#include "common/led.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,12 +51,17 @@ static void set_dir(int swd_out, int rstn_out) {
     d[0] = GPIO_OUTPUT;                          /* SWC immer Ausgang */
     d[1] = swd_out  ? GPIO_OUTPUT : GPIO_INPUT;  /* SWD bidirektional */
     d[2] = rstn_out ? GPIO_OUTPUT : GPIO_INPUT;
-    d[3] = GPIO_INPUT;
+    d[3] = led_enabled() ? GPIO_OUTPUT : GPIO_INPUT;   /* GPIO3 = Status-LED (--led g3) */
     FT4222_GPIO_Init(g.h, d);
+    if(led_enabled()) gpio_w(GPIO_PORT3, led_on());    /* Pegel nach Re-Init nachziehen */
     if(!swd_out) { (void)gpio_r(P_SWD); }        /* Eingang settlen (Wegwerf-Read) */
 }
+/* LED-Pegel nachschieben: ein GPIO-Write auf GPIO3. Eigener USB-Transfer
+ * (~ms) -- led_tick() dezimiert den Heartbeat auf GPIO deshalb stark. */
+static void g_led_apply(void* c) { (void)c; gpio_w(GPIO_PORT3, led_on()); }
 static void g_emit(SwdXport* x, int swc, int swd, int swd_out, int rstn, int rstn_out) {
     (void)x;
+    led_tick();
     if(swd_out != g.lout || rstn_out != g.lrout) {          /* Richtungswechsel */
         set_dir(swd_out, rstn_out);
         g.lout = swd_out; g.lrout = rstn_out;
@@ -91,9 +97,15 @@ static int find_ft4222_b(void) {                /* Interface B (GPIO) */
 static int g_open(SwdXport* x, const char* sel) {
     (void)x; int idx = sel && *sel ? atoi(sel) : find_ft4222_b();
     if(idx < 0) { fprintf(stderr, "ftdude: no FT4222 GPIO interface (B) found (Mode 0? both interfaces visible?)\n"); return -1; }
+    if(led_enabled() && (led_bus() != LED_BUS_GPIO || led_pin() != 3)) {
+        fprintf(stderr, "ftdude: --led: on -c lgt4222 use g3 (GPIO0-2 are SWC/SWD/RESET)\n"); return -1;
+    }
     if(FT_Open(idx, &g.h) != FT_OK) { fprintf(stderr, "ftdude: FT_Open(B=%d) failed\n", idx); return -1; }
     FT4222_SetSuspendOut(g.h, 0);               /* GPIO2 (RSTN) freigeben (Default = Suspend-Out) */
-    { GPIO_Dir d[4] = { GPIO_OUTPUT, GPIO_OUTPUT, GPIO_OUTPUT, GPIO_INPUT }; FT4222_GPIO_Init(g.h, d); }
+    if(led_enabled()) FT4222_SetWakeUpInterrupt(g.h, 0);   /* GPIO3 (LED) freigeben (Default = Wakeup) */
+    { GPIO_Dir d[4] = { GPIO_OUTPUT, GPIO_OUTPUT, GPIO_OUTPUT, led_enabled() ? GPIO_OUTPUT : GPIO_INPUT };
+      FT4222_GPIO_Init(g.h, d); }
+    led_set_apply(g_led_apply, 0);              /* LED-Anfangszustand auf den Pin */
     g.lswc = g.lswd = g.lrstn = g.lout = g.lrout = -1;
     fprintf(stderr, "FT4222 GPIO-SWD (poor man's LGT #3; VERY slow -- use --id / --flash --no-verify)\n");
     return 0;

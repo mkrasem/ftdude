@@ -26,6 +26,7 @@
 #include "ftdi/ftdi_compat.h"
 #include "verbose.h"
 #include "common/led.h"
+#include "ftdi/ftdi.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,9 +46,14 @@ static void mf_flush(SwdXport* x){ (void)x; DWORD wr=0; if(mf.clen){ ftdude_trac
 static void mf_emit(SwdXport* x, int swc, int swd, int swd_out, int rstn, int rstn_out){
     unsigned char gval=(unsigned char)((swc?SWC:0)|(swd?SWDb:0)|(rstn?RSTN:0));
     unsigned char gdir=(unsigned char)(SWC|(swd_out?SWDb:0)|(rstn_out?RSTN:0));   /* ADBUS2 nie Ausgang */
-    led_toggle();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
+    led_tick();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
     put(0x80); put((unsigned char)(gval | led_val_mask())); put((unsigned char)(gdir | led_dir_mask()));
     if(mf.clen > 60000 && mf.nbytes == 0) mf_flush(x);
+}
+/* LED-Pegel aktiv nachschieben -- NUR fuers High-Byte (siehe mpsse_swd.c). */
+static void mf_led_apply(void* c) {
+    (void)c;
+    if(led_bus() == LED_BUS_HIGH) { put(0x82); put(led_hi_val_mask()); put(led_hi_dir_mask()); }
 }
 static void mf_sample(SwdXport* x){ (void)x; }   /* ungenutzt: rb_cmd nimmt shin, wenn vorhanden */
 static void mf_shin(SwdXport* x, int nbits){ (void)x;
@@ -87,6 +93,7 @@ static int mf_open(SwdXport* x, const char* sel){
     DWORD got=0; unsigned char probe[2]; int div=DIV_DEFAULT;
     int idx = sel && *sel ? atoi(sel) : find_mpsse();
     if(idx<0) return -1;
+    if(ftdi_led_check_mpsse(idx)) return -1;
     if(FT_Open(idx,&mf.h)!=FT_OK){ fprintf(stderr,"ftdude: FT_Open failed\n"); return -1; }
     FT_SetBitMode(mf.h,0x00,FT_BITMODE_RESET); FT_SetBitMode(mf.h,0x00,FT_BITMODE_MPSSE);
     FT_SetLatencyTimer(mf.h,1); FT_SetUSBParameters(mf.h,65536,65536); FT_SetTimeouts(mf.h,3000,3000);
@@ -94,6 +101,7 @@ static int mf_open(SwdXport* x, const char* sel){
     put(0xAA); mf_flush(x); FT_Read(mf.h,probe,2,&got);   /* MPSSE-Sync */
     put(0x8A); put(0x97); put(0x8D);                      /* /5 aus, adaptive aus, 3-Phase AUS (2-Phase) */
     put(0x86); put((unsigned char)(div & 0xFF)); put((unsigned char)((div>>8) & 0xFF));   /* Shift-Teiler */
+    led_set_apply(mf_led_apply, 0);       /* High-Byte-Anfangszustand in den Puffer */
     mf_flush(x);
     return 0;
 }

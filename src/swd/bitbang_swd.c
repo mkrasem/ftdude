@@ -11,6 +11,8 @@
 #include "prog/lgt_swd.h"
 #include "ftd2xx.h"
 #include "verbose.h"
+#include "common/led.h"
+#include "ftdi/ftdi_compat.h"   /* FT_BITMODE_CBUS_BITBANG-Fallback */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,9 +56,10 @@ static void set_mask(unsigned char mk) {
 }
 static void bb_emit(SwdXport* x, int swc, int swd, int swd_out, int rstn, int rstn_out) {
     (void)x;
-    unsigned char mk = (unsigned char)(SWC | (swd_out ? SWDb : 0) | (rstn_out ? RSTN : 0));
+    led_tick();   /* Aktivitaets-Heartbeat; Pegel reitet unten im Wellenform-Byte mit */
+    unsigned char mk = (unsigned char)(SWC | (swd_out ? SWDb : 0) | (rstn_out ? RSTN : 0) | led_dir_mask());
     set_mask(mk);
-    unsigned char v = (unsigned char)((swc ? SWC : 0) | (swd ? SWDb : 0) | (rstn ? RSTN : 0));
+    unsigned char v = (unsigned char)((swc ? SWC : 0) | (swd ? SWDb : 0) | (rstn ? RSTN : 0) | led_val_mask());
     if(b.wlen < (int)sizeof(b.wav)) b.wav[b.wlen++] = v;
     if(b.wlen > 15000) raw_flush();              /* Auto-Flush (Samples werden extrahiert) */
 }
@@ -71,11 +74,23 @@ static void bb_flush(SwdXport* x) { (void)x; raw_flush(); b.nbits = 0; }
 static int bb_nphase(SwdXport* x) { (void)x; return 4; }
 static void bb_setphase(SwdXport* x, int p) { (void)x; static const int rd[4] = {1, 0, 2, 3}; b.g_rd = rd[p & 3]; }
 
+/* LED-Pegel nachschieben -- nur fuer den experimentellen CBUS-Weg noetig
+ * (eigenes FT_SetBitMode); auf dem LOW-Bus reitet der Pegel ohnehin in
+ * jedem Wellenform-Byte mit. Zur Koexistenz-Frage siehe bitbang_spi.c. */
+static void bb_led_apply(void* c) {
+    (void)c;
+    if(led_bus() == LED_BUS_CBUS && b.h)
+        FT_SetBitMode(b.h, led_cbus_mask(), FT_BITMODE_CBUS_BITBANG);
+}
 static int bb_open(SwdXport* x, const char* sel) {
     (void)x; int idx = sel && *sel ? atoi(sel) : 0;
+    if(led_enabled() && led_bus() != LED_BUS_LOW && led_bus() != LED_BUS_CBUS) {
+        fprintf(stderr, "ftdude: --led: on FT232R use d4-d7 (sync-bitbang byte) or c0-c3 (CBUS, experimental)\n"); return -1;
+    }
     if(FT_Open(idx, &b.h) != FT_OK) { fprintf(stderr, "ftdude: FT_Open(%d) failed\n", idx); return -1; }
-    FT_SetBitMode(b.h, SWC | SWDb | RSTN, FT_BITMODE_SYNC_BITBANG);   /* Start: alles Ausgang */
-    b.mask = SWC | SWDb | RSTN; b.mask_init = 1;
+    FT_SetBitMode(b.h, (UCHAR)(SWC | SWDb | RSTN | led_dir_mask()), FT_BITMODE_SYNC_BITBANG);   /* Start: alles Ausgang */
+    b.mask = (unsigned char)(SWC | SWDb | RSTN | led_dir_mask()); b.mask_init = 1;
+    led_set_apply(bb_led_apply, 0);       /* CBUS-Anfangszustand (LOW: no-op) */
     FT_SetBaudRate(b.h, 62500);                  /* Pin-Rate ~1 MHz; SWD-Bit langsamer durch g_dly */
     FT_SetLatencyTimer(b.h, 2); FT_SetTimeouts(b.h, 3000, 3000);
     FT_Purge(b.h, FT_PURGE_RX | FT_PURGE_TX);

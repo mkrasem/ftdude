@@ -14,6 +14,7 @@
 #include "ftd2xx.h"
 #include "libft4222.h"
 #include "verbose.h"
+#include "common/led.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -43,10 +44,11 @@ static void f_flush(SpiXport* x) {
     }
 }
 static void f_out4(SpiXport* x, const uint8_t o[4]) {
-    (void)x; if(f.blen + 4 <= (int)sizeof(f.buf)) { memcpy(f.buf + f.blen, o, 4); f.blen += 4; }  /* gepuffert */
+    (void)x; led_tick(); if(f.blen + 4 <= (int)sizeof(f.buf)) { memcpy(f.buf + f.blen, o, 4); f.blen += 4; }  /* gepuffert */
 }
 static int f_xfer4(SpiXport* x, const uint8_t o[4], uint8_t i[4]) {
     uint16 got = 0; uint8 tx[4] = {o[0], o[1], o[2], o[3]}, rx[4] = {0, 0, 0, 0};
+    led_tick();
     f_flush(x);                                 /* Ausstehendes zuerst rausschieben */
     ftdude_trace("ft4222", '>', tx, 4);
     if(FT4222_SPIMaster_SingleReadWrite(f.h, rx, tx, 4, &got, TRUE) != FT4222_OK || got != 4) return -1;
@@ -59,6 +61,7 @@ static int f_xfer4(SpiXport* x, const uint8_t o[4], uint8_t i[4]) {
 static int f_read_page(SpiXport* x, const uint8_t* cmds4, int n, uint8_t* out) {
     static uint8 tx[128 * 4], rx[128 * 4]; uint16 got = 0;
     if(n > 128) return -1;
+    led_tick();
     f_flush(x);
     memcpy(tx, cmds4, (size_t)n * 4);
     ftdude_trace("ft4222", '>', tx, n * 4);
@@ -66,6 +69,13 @@ static int f_read_page(SpiXport* x, const uint8_t* cmds4, int n, uint8_t* out) {
     ftdude_trace("ft4222", '<', rx, n * 4);
     for(int k = 0; k < n; k++) out[k] = rx[k * 4 + 3];
     return 0;
+}
+/* LED-Pegel nachschieben: ein FT4222_GPIO_Write auf Interface B. Eigener
+ * USB-Transfer (~ms) -- deshalb dezimiert led_tick() den Heartbeat auf
+ * GPIO stark (siehe led.c); Phasen-Wechsel sind selten und egal. */
+static void f_led_apply(void* c) {
+    (void)c;
+    if(f.hg) FT4222_GPIO_Write(f.hg, (GPIO_Port)led_pin(), led_on() ? 1 : 0);
 }
 static void f_reset(SpiXport* x, int high) {
     (void)x;
@@ -91,6 +101,10 @@ static int find_ft4222(int* ia, int* ib) {
 static int f_open(SpiXport* x, const char* sel, int sck_hz) {
     (void)x; int ia = -1, ib = -1, khz = 117;
     GPIO_Dir dir[4] = { GPIO_INPUT, GPIO_INPUT, GPIO_INPUT, GPIO_OUTPUT };   /* GPIO3 = RESET (GPIO0/1/2 frei fuer lgt4222) */
+    if(led_enabled() && (led_bus() != LED_BUS_GPIO || led_pin() > 2)) {
+        fprintf(stderr, "ftdude: --led: on -c ft4222 use g0-g2 (GPIO3 is RESET)\n"); return -1;
+    }
+    if(led_enabled()) dir[led_pin()] = GPIO_OUTPUT;
     FT4222_SPIClock div = pick_div(sck_hz > 0 ? sck_hz / 1000 : 0, &khz);
     find_ft4222(&ia, &ib);                    /* IMMER A und B suchen */
     if(sel && *sel) ia = atoi(sel);           /* -P ueberschreibt nur den SPI-Index (A) */
@@ -104,7 +118,11 @@ static int f_open(SpiXport* x, const char* sel, int sck_hz) {
     if(ib >= 0 && FT_Open(ib, &f.hg) == FT_OK) {
         FT4222_SetSuspendOut(f.hg, 0); FT4222_SetWakeUpInterrupt(f.hg, 0);   /* GPIO2+GPIO3 als echte GPIO */
         FT4222_GPIO_Init(f.hg, dir);
-    } else fprintf(stderr, "ftdude: WARN no GPIO interface (RESET) -- reset unavailable\n");
+        led_set_apply(f_led_apply, 0);    /* LED-Anfangszustand auf den Pin */
+    } else {
+        if(led_enabled()) { fprintf(stderr, "ftdude: --led: no GPIO interface (B) -- LED unavailable\n"); return -1; }
+        fprintf(stderr, "ftdude: WARN no GPIO interface (RESET) -- reset unavailable\n");
+    }
     fprintf(stderr, "FT4222 HW-SPI: SCK ~%d kHz\n", khz);
     return 0;
 }

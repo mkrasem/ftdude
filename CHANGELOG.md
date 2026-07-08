@@ -6,6 +6,69 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.9 — 2026-07-09 (MINOR, pre-release, EXPERIMENTAL)
+
+New `c0-c3` bus: the on-board LEDs of FT232R adapter boards, no soldering.
+
+- **New pin spec `c0-c3`** on the FT232R transports (`bitbang`, `lgt232r`):
+  drives CBUS0–3 via CBUS bit-bang (`FT_SetBitMode` mode 0x20) — on most
+  boards CBUS0/CBUS1 are the on-board TX/RX LEDs. Rejected at open on every
+  other transport.
+- **Prerequisite (FT_Prog):** set the CBUS pin from its factory function
+  (TXLED#/RXLED#) to **I/O MODE** in the EEPROM; back up the EEPROM first.
+- **Mechanics:** apply-only bus (no ride-along — CBUS is outside the data
+  path); idle heartbeat decimated to 1/1024 (a toggle costs its own USB
+  command and lands amid heavily batched waveforms); the alpha.8 phase
+  patterns carry the display.
+- **EXPERIMENTAL:** FTDI documents CBUS bit-bang as concurrent with the
+  UART only; coexistence with sync bit-bang is unspecified. Failure mode is
+  loud (enter/verify fails at the first LED switch), not silent. Plan B if
+  the bench says no: re-assert sync bit-bang after every CBUS write. Test
+  on a sacrificial chip first.
+- `led_cbus_mask()` (dir nibble | value nibble) unit-tested in
+  `test/led_test.c` (parser, masks, 1/1024 divider); guarded
+  `FT_BITMODE_CBUS_BITBANG` fallback in `ftdi_compat.h` for older headers.
+
+## 1.8.0-alpha.8 — 2026-07-08 (MINOR, pre-release)
+
+Phase-specific LED patterns: erase, write, verify and read are now
+distinguishable at a glance on the bench.
+
+- **New `set_led` hook in the flash layer:** `flash_set_led(hook)` (flash.h);
+  the flash/EEPROM write/read/verify paths report phase changes (`FLASH_PH_*`)
+  and one pulse per page/chunk. Hook unset (default) = no-op, so the layer
+  stays LED-agnostic; `main.c` bridges it to the LED module.
+- **Patterns:** erase = solid on; write = one toggle per page; verify = half
+  rate (every 2nd chunk); read = quarter rate. A successful run ends with the
+  LED dark (`DONE`); a verify mismatch latches it on (`ERROR`) until the run
+  ends. Outside these operations the alpha.1 activity heartbeat remains.
+- **Unit-tested standalone** (`test/led_test.c`, no SDK needed): parser, masks,
+  per-bus heartbeat dividers, all patterns, the ERROR latch, and the off state
+  (no apply calls, masks 0 — byte-identical default).
+- **New `--version`:** prints `ftdude v<version>` on stdout and exits (closes a
+  gap against the project-wide CLI convention; the banner alone required a run).
+
+## 1.8.0-alpha.7 — 2026-07-08 (MINOR, pre-release)
+
+Completes `--led` across every transport; the MPSSE low byte from alpha.1 is
+no longer the only path.
+
+- **New pin spec:** `--led 4-7` / `ad4-ad7` (MPSSE ADBUS, as before),
+  `ac0-ac7` (MPSSE ACBUS via *Set Data Bits High Byte* 0x82), `d4-d7`
+  (FT232R sync-bitbang, free bits D4..D7), `g0-g3` (FT4222 GPIO —
+  `ft4222`: g0–g2, GPIO3 is RESET; `lgt4222`: g3 only).
+- **Mechanics:** ride-along masks keep the pin consistent in every command the
+  backends send anyway (MPSSE 0x80, bitbang waveform bytes); an apply callback
+  registered per backend actively pushes state changes where no such command
+  flows (ISP paging, ACBUS 0x82, FT4222 GPIO write). The heartbeat is decimated
+  on buses where a toggle costs its own command (ACBUS 1/8, GPIO 1/32).
+- **Validation at open:** `ac*` is rejected on chips without a high byte
+  (FT4232H/HA/HP) and limited to AC0–3 on the FT2232D
+  (`ftdi_led_check_mpsse()`, high-byte capability macros in `ftdi_compat.h`);
+  each backend rejects pin specs it cannot drive, with a clear message.
+- Default build stays **byte-identical** without `--led` (masks 0, apply never
+  invoked, no extra commands).
+
 ## 1.8.0-alpha.6 — 2026-07-08 (MINOR, pre-release)
 
 Adds a machine-readable JSON output mode -- the clean seam for scripts and a

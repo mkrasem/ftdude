@@ -18,7 +18,7 @@ int ftdude_json = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.6"
+#define FTDUDE_VERSION "1.8.0-alpha.9"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -87,10 +87,13 @@ static void usage(void) {
            "  -n                   dry run -- do not actually write anything\n"
            "  -q                   quiet -- suppress progress/status (errors still shown)\n"
            "  -B <clock>           ISP bit clock, e.g. 125kHz / 1MHz (alias for --sck)\n"
-           "  --led <adbus>        status LED on a free ADBUS pin 4-7 (MPSSE low-byte path; blinks on activity)\n"
+           "  --led <pin>          status LED on a free pin: 4-7/ad4-ad7 (MPSSE ADBUS), ac0-ac7 (MPSSE ACBUS,\n"
+           "                       H-series high byte), d4-d7 (FT232R bitbang), g0-g3 (FT4222 GPIO),\n"
+           "                       c0-c3 (FT232R CBUS, experimental -- FT_Prog: pin to I/O MODE); phase patterns, see README\n"
            "  --json               machine-readable NDJSON results on stdout (human log stays on stderr)\n"
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"
+           "  --version            print version and exit\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
            "       fmt: a=auto (default), i=Intel-HEX, r=raw binary, s=Motorola S-record, e=ELF (input only); output defaults to i; fuse/sig h/d/b/o; m=immediate\n"
            "       fuses e.g.: -U hfuse:r:-:h (read -> stdout, hex) / -U hfuse:w:0xC1:m (write)\n"
@@ -100,6 +103,10 @@ static void usage(void) {
         fprintf(stderr, "  %-11s %s\n", REGS[i].c, REGS[i].desc);
     fprintf(stderr, "\nparts (-p): ~199 AVR types -- run 'ftdude -p ?' to list them\n");
 }
+
+/* Bruecke Flash-Schicht -> LED-Muster: Phasenwerte sind identisch definiert
+ * (FLASH_PH_* == LED_PH_*), Pulse werden 1:1 durchgereicht. */
+static void led_flash_hook(int phase, int pulse) { if(pulse) led_pulse(); else led_phase(phase); }
 
 /* Naechsten Argumentwert holen; Fehler, wenn er fehlt oder wie eine Option mit '-' beginnt. */
 static const char* need_val(int argc, char** argv, int* i, const char* opt) {
@@ -309,7 +316,7 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "--efuse")) { if(!(v = need_val(argc, argv, &i, "--efuse"))) return 2; fuse_e = (int)strtol(v, 0, 0); }
         else if(!strcmp(a, "--lock"))  { if(!(v = need_val(argc, argv, &i, "--lock")))  return 2; fuse_k = (int)strtol(v, 0, 0); }
         else if(!strcmp(a, "--sck")) { if(!(v = need_val(argc, argv, &i, "--sck"))) return 2; sck = atoi(v) * 1000; }
-        else if(!strcmp(a, "--led")) { if(!(v = need_val(argc, argv, &i, "--led"))) return 2; led_config(atoi(v)); }
+        else if(!strcmp(a, "--led")) { if(!(v = need_val(argc, argv, &i, "--led"))) return 2; if(led_parse(v)) return 2; }
         else if(!strcmp(a, "-B")) { if(!(v = need_val(argc, argv, &i, "-B"))) return 2; sck = parse_bitclock(v); }
         else if(!strncmp(a, "-b", 2)) { if(!a[2]) { if(!(v = need_val(argc, argv, &i, "-b"))) return 2; } }   /* baud: n/a fuer SPI/SWD, geschluckt */
         else if(!strcmp(a, "-D")) no_erase = 1;
@@ -323,6 +330,7 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "--trace")) { if(ftdude_verbose < 2) ftdude_verbose = 2; }
         else if(a[0] == '-' && a[1] == 'v' && strspn(a + 1, "v") == strlen(a + 1))
             ftdude_verbose += (int)strlen(a + 1);   /* -v, -vv, -vvv, ... (avrdude-Gewohnheit) */
+        else if(!strcmp(a, "--version")) { printf("ftdude v" FTDUDE_VERSION "\n"); return 0; }
         else if(!strcmp(a, "--list") || !strcmp(a, "-h") || !strcmp(a, "--help")) { usage(); return 0; }
         else { fprintf(stderr, "ftdude: unknown option '%s' (try -h)\n", a); return 2; }
     }
@@ -336,6 +344,7 @@ int main(int argc, char** argv) {
     if(ftdude_json) progress = 0;   /* Progress kommt als JSON auf stdout */
     if(!ftdude_quiet) fprintf(stderr, "ftdude v" FTDUDE_VERSION "\n");
     flash_set_progress(progress);
+    if(led_enabled()) flash_set_led(led_flash_hook);
 
     /* Autodetect: kein -c -> genau ein FTDI erwarten und Transport aus dem Typ waehlen. */
     if(!c) {

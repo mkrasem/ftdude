@@ -1,6 +1,7 @@
 #include "ftdi/ftdi.h"
 #include "ftd2xx.h"
 #include "ftdi/ftdi_compat.h"
+#include "common/led.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -52,4 +53,31 @@ const char* ftdi_default_prog(unsigned long ty) {
         case FT_DEVICE_4222H_0: case FT_DEVICE_4222H_1_2: case FT_DEVICE_4222H_3: return "ft4222";
         default: return 0;
     }
+}
+
+/* --led-Pruefung fuer die MPSSE-Backends: passt die konfigurierte LED zum
+ * Geraet an Index idx? Low-Byte (ADBUS 4..7) geht immer; das High-Byte
+ * (ACBUS) nur auf Typen mit 0x82-Kommando -- und beim FT2232C/D nur
+ * AC0..AC3. GPIO-Pins gehoeren zum FT4222. 0 = ok, -1 = Fehler. */
+int ftdi_led_check_mpsse(int idx) {
+    DWORD fl, ty = FT_DEVICE_232H, id, lo; char ser[64], desc[128]; FT_HANDLE hh;
+    if(!led_enabled()) return 0;
+    if(led_bus() == LED_BUS_LOW) return 0;
+    if(led_bus() != LED_BUS_HIGH) {
+        fprintf(stderr, "ftdude: --led: g*/c* pins are not reachable via MPSSE -- use 4-7/ad4-ad7 (ADBUS) or ac0-ac7 (ACBUS)\n");
+        return -1;
+    }
+    if(FT_GetDeviceInfoDetail((DWORD)idx, &fl, &ty, &id, &lo, ser, desc, &hh) != FT_OK)
+        ty = FT_DEVICE_232H;   /* im Zweifel H-Verhalten (High-Byte vorhanden) */
+    if(!FTDUDE_HAS_HIGH_BYTE(ty)) {
+        fprintf(stderr, "ftdude: --led ac%d: %s has no MPSSE high byte (ACBUS) -- use ad4-ad7\n",
+                led_pin(), ftdi_type_name(ty));
+        return -1;
+    }
+    if(led_pin() >= FTDUDE_HIGH_BYTE_BITS(ty)) {
+        fprintf(stderr, "ftdude: --led ac%d: %s exposes only AC0-AC%d\n",
+                led_pin(), ftdi_type_name(ty), FTDUDE_HIGH_BYTE_BITS(ty) - 1);
+        return -1;
+    }
+    return 0;
 }

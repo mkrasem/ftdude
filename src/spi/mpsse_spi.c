@@ -12,6 +12,7 @@
 #include "spi.h"
 #include "ftd2xx.h"
 #include "ftdi/ftdi_compat.h"
+#include "ftdi/ftdi.h"
 #include "verbose.h"
 #include "common/led.h"
 #include <stdio.h>
@@ -40,10 +41,19 @@ static void mp_flush(SpiXport* x) {
     if(m->blen) { ftdude_trace("mpsse", '>', m->buf, m->blen); FT_Write(m->h, m->buf, (DWORD)m->blen, &wr); m->blen = 0; }
 }
 static void set_pins(Mp* m) {
-    led_toggle();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
+    led_tick();   /* Aktivitaets-Heartbeat (nur wirksam, wenn LED aktiv) */
     put(m, 0x80);
     put(m, (unsigned char)(m->gval | led_val_mask()));
     put(m, (unsigned char)(m->gdir | led_dir_mask()));
+}
+/* LED-Pegel aktiv nachschieben: Low-Byte als 0x80 (mit aktuellen Pin-
+ * Zustaenden), High-Byte als eigenes 0x82. Landet im Kommandopuffer und
+ * reitet mit dem naechsten Flush -- kein eigener USB-Transfer. Noetig,
+ * weil das ISP-Paging (0x11/0x31) keine Pin-Kommandos enthaelt. */
+static void mp_led_apply(void* c) {
+    Mp* m = c;
+    if(led_bus() == LED_BUS_HIGH) { put(m, 0x82); put(m, led_hi_val_mask()); put(m, led_hi_dir_mask()); }
+    else { put(m, 0x80); put(m, (unsigned char)(m->gval | led_val_mask())); put(m, (unsigned char)(m->gdir | led_dir_mask())); }
 }
 
 static int find_mpsse(void) {
@@ -64,6 +74,7 @@ static int mp_open(SpiXport* x, const char* sel, int sck_hz) {
     Mp* m = x->ctx; DWORD wr = 0, got = 0; unsigned char probe[2], sync = 0xAA;
     int idx = sel && *sel ? atoi(sel) : find_mpsse();
     if(idx < 0) return -1;
+    if(ftdi_led_check_mpsse(idx)) return -1;
     /* FT2232C/D/L: MPSSE-Basistakt 12 MHz, /5-Kommando existiert nicht. */
     int is_d  = (mpsse_dev_type(idx) == FT_DEVICE_2232C);
     int base  = is_d ? 12000 : 60000;                 /* kHz */
@@ -82,13 +93,16 @@ static int mp_open(SpiXport* x, const char* sel, int sck_hz) {
     FT_Read(m->h, probe, 2, &got); (void)sync; (void)wr;
     if(!is_d) { put(m, 0x8A); put(m, 0x97); put(m, 0x8D); }  /* /5 aus, adaptive aus, 3-phase aus (nur H-Serie) */
     put(m, 0x86); put(m, (unsigned char)(div & 0xFF)); put(m, (unsigned char)(div >> 8));
-    m->gval = RESN; m->gdir = DIRM; set_pins(m); mp_flush(x);
+    m->gval = RESN; m->gdir = DIRM;
+    led_set_apply(mp_led_apply, m);       /* schiebt den LED-Anfangszustand in den Puffer */
+    set_pins(m); mp_flush(x);
     fprintf(stderr, "Bulk-SPI: SCK ~%d kHz%s\n", base / ((div + 1) * 2), is_d ? " (FT2232D, 12 MHz base)" : "");
     return 0;
 }
 
 static int mp_xfer4(SpiXport* x, const uint8_t o[4], uint8_t i[4]) {
     Mp* m = x->ctx; unsigned char cmd[7], rx[4]; DWORD wr = 0, got = 0;
+    led_tick();
     mp_flush(x);
     cmd[0] = 0x31; cmd[1] = 0x03; cmd[2] = 0x00; cmd[3] = o[0]; cmd[4] = o[1]; cmd[5] = o[2]; cmd[6] = o[3];
     ftdude_trace("mpsse", '>', cmd, 7);
@@ -100,11 +114,13 @@ static int mp_xfer4(SpiXport* x, const uint8_t o[4], uint8_t i[4]) {
 }
 static void mp_out4(SpiXport* x, const uint8_t o[4]) {
     Mp* m = x->ctx;
+    led_tick();
     put(m, 0x11); put(m, 0x03); put(m, 0x00); put(m, o[0]); put(m, o[1]); put(m, o[2]); put(m, o[3]);
 }
 static int mp_read_page(SpiXport* x, const uint8_t* cmds4, int n, uint8_t* out) {
     Mp* m = x->ctx; unsigned char cmd[7*128], rx[4*128]; DWORD wr = 0, got = 0; int off = 0;
     if(n > 128) return -1;
+    led_tick();
     mp_flush(x);
     for(int k = 0; k < n; k++) {
         cmd[off++] = 0x31; cmd[off++] = 0x03; cmd[off++] = 0x00;
