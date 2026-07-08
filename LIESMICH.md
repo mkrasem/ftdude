@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.4-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.5-orange)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
@@ -84,7 +84,7 @@ ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<datei>[:<fmt>]
 
 `-p` wählt den Chip (oder `-p ?` listet alle ~199; weglassen für Auto-Erkennung per Signatur). `<mem>` ist `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` ist `w | r | v`, und `<fmt>` ist `i` (Intel-HEX, Standard), `r` (rohes Binär), `h/d/b/o` (Fuse-/Signatur-Werte) oder `m` (immediate).
 
-Komfort-Flags: `--flash` / `--verify` (Eingabe automatisch erkannt), `--dump` (Intel-HEX-Ausgabe), `--flash-bin` / `--dump-bin` (rohes Binär), `--flash-srec` / `--dump-srec` (Motorola-S-Record), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Dazu `-D` (kein Auto-Erase), `-n` (Trockenlauf), `-q` (still), `-B <takt>`.
+Komfort-Flags: `--flash` / `--verify` (Eingabe automatisch erkannt), `--dump` (Intel-HEX-Ausgabe), `--flash-bin` / `--dump-bin` (rohes Binär), `--flash-srec` / `--dump-srec` (Motorola-S-Record), `--flash-elf` (ELF, nur Eingabe), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Dazu `-D` (kein Auto-Erase), `-n` (Trockenlauf), `-q` (still), `-B <takt>`.
 
 ### Programmer (`-c`)
 
@@ -225,6 +225,9 @@ ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
 ftdude -c c232hd -p m328p --flash-srec firmware.srec
 ftdude -c c232hd -p m328p --dump-srec backup.srec
 
+# ELF direkt von avr-gcc — kein objcopy noetig (wird auch auto-erkannt)
+ftdude -c c232hd -p m328p --flash firmware.elf
+
 # Eine Fuse lesen (Wert nach stdout), dann EESAVE über Namen setzen
 ftdude -c c232hd -p m328p -U hfuse:r:-:h
 ftdude -c c232hd -p m328p --fuses-set EESAVE=0
@@ -275,9 +278,9 @@ dem gesunden Mitschnitt oben vergleichen.
 
 ## avrdude-Kompatibilität
 
-ftdude spricht die avrdude-CLI **für seinen Bereich** (klassische AVRs über ISP): `-c/-p/-P`, `-U mem:op:datei:fmt`, Formate `a`/`i`/`r`/`s`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP-Takt), mehrere `-U`, stdout/stderr-Trennung, `-p ?` / `-c ?`. `-b <baud>` wird angenommen und ignoriert.
+ftdude spricht die avrdude-CLI **für seinen Bereich** (klassische AVRs über ISP): `-c/-p/-P`, `-U mem:op:datei:fmt`, Formate `a`/`i`/`r`/`s`/`e`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP-Takt), mehrere `-U`, stdout/stderr-Trennung, `-p ?` / `-c ?`. `-b <baud>` wird angenommen und ignoriert.
 
-**Das Eingabeformat wird automatisch aus dem Dateiinhalt erkannt:** `:` -> Intel-HEX, `S`+Ziffer -> S-Record, sonst rohes Binaer. `--flash` / `--verify` und `-U ...:w`/`:v` nehmen also alle drei ohne Suffix; erzwingen mit `:i`/`:r`/`:s` (oder `--flash-bin` / `--flash-srec`). Die Ausgabe ist standardmaessig Intel-HEX.
+**Das Eingabeformat wird automatisch aus dem Dateiinhalt erkannt:** die ELF-Signatur -> ELF, `:` -> Intel-HEX, `S`+Ziffer -> S-Record, sonst rohes Binaer. `--flash` / `--verify` und `-U ...:w`/`:v` nehmen also alle drei ohne Suffix; erzwingen mit `:i`/`:r`/`:s` (oder `--flash-bin` / `--flash-srec`). Die Ausgabe ist standardmaessig Intel-HEX.
 
 **Bewusst außerhalb des Umfangs** (ftdude ist FTDI + LGT, ISP + SWD):
 

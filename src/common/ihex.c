@@ -83,6 +83,9 @@ int bin_save(const char* path, const uint8_t* img, uint32_t len) {
 char fmt_sniff(const char* path) {
     FILE* f = fopen(path, "rb");
     if(!f) return 'i';                 /* Fehler faellt im eigentlichen Loader auf */
+    unsigned char mg[4] = {0};
+    if(fread(mg, 1, 4, f) == 4 && mg[0]==0x7F && mg[1]=='E' && mg[2]=='L' && mg[3]=='F') { fclose(f); return 'e'; }
+    fseek(f, 0, SEEK_SET);   /* zurueck fuer die Textformat-Erkennung */
     int c;
     do { c = fgetc(f); } while(c==' '||c=='\t'||c=='\r'||c=='\n');   /* fuehrende Leerzeichen */
     char r = 'r';

@@ -6,6 +6,21 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.5 — 2026-07-08 (MINOR, pre-release)
+
+Reads ELF input directly, so avr-gcc output can be flashed without an objcopy
+step. Auto-detect covers it too.
+
+- **New format `e` (ELF, input only):** parses an ELF32 little-endian object and
+  loads its `PT_LOAD` segments at their physical address (`p_paddr`, the AVR
+  flash LMA). Use `--flash-elf file`, `-U flash:w:file:e`, or just `--flash file`
+  (auto-detected via the ELF magic). Output cannot be ELF; dumping still defaults
+  to Intel-HEX.
+- **Auto-detect** now recognises the ELF magic (`7F 45 4C 46`) ahead of the text
+  formats.
+- **New `src/common/elf.c`** (declared in `ihex.h`); `load_input()` and the format
+  whitelist gain `e`. Verified against a hand-built two-segment ELF.
+
 ## 1.8.0-alpha.4 — 2026-07-08 (MINOR, pre-release)
 
 Auto-detects the input file format from its contents, so a format suffix is no

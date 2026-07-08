@@ -15,3 +15,5 @@ long srec_load(const char* path, uint8_t* img, uint32_t cap);
 int  srec_save(const char* path, const uint8_t* img, uint32_t len);
 /* Eingabeformat aus dem Dateiinhalt erraten: 'i'/'s'/'r'. */
 char fmt_sniff(const char* path);
+/* ELF32 (avr-gcc): PT_LOAD-Segmente an ihre physische Adresse. Nur Eingabe. */
+long elf_load(const char* path, uint8_t* img, uint32_t cap);

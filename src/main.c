@@ -16,7 +16,7 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.4"
+#define FTDUDE_VERSION "1.8.0-alpha.5"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -52,6 +52,7 @@ static long load_input(char fmt, const char* path, uint8_t* img, uint32_t cap) {
     char ef = (fmt == 0 || fmt == 'a') ? fmt_sniff(path) : fmt;
     if(ef == 'r') return bin_load(path, img, cap);
     if(ef == 's') return srec_load(path, img, cap);
+    if(ef == 'e') return elf_load(path, img, cap);
     return ihex_load(path, img, cap);
 }
 
@@ -67,6 +68,7 @@ static void usage(void) {
            "  --dump-bin <file>    read flash -> RAW BINARY file (= -U flash:r:file:r)\n"
            "  --flash-srec <file>  write flash from Motorola S-record (= -U flash:w:file:s)\n"
            "  --dump-srec <file>   read flash -> Motorola S-record file (= -U flash:r:file:s)\n"
+           "  --flash-elf <file>   write flash from an ELF (avr-gcc output; input only)\n"
            "  --eeprom <file>      write EEPROM (auto-verify, no chip erase)  [AVR-ISP only]\n"
            "  --eeprom-dump <file> read EEPROM -> Intel HEX file             [AVR-ISP only]\n"
            "  --eeprom-verify <f>  verify EEPROM against file                [AVR-ISP only]\n"
@@ -87,7 +89,7 @@ static void usage(void) {
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
-           "       fmt: a=auto-detect input (default), i=Intel-HEX, r=raw binary, s=Motorola S-record (output defaults to i); fuse/sig h/d/b/o; m=immediate\n"
+           "       fmt: a=auto (default), i=Intel-HEX, r=raw binary, s=Motorola S-record, e=ELF (input only); output defaults to i; fuse/sig h/d/b/o; m=immediate\n"
            "       fuses e.g.: -U hfuse:r:-:h (read -> stdout, hex) / -U hfuse:w:0xC1:m (write)\n"
            "  (combine several ops, e.g. --flash fw.hex --eeprom ee.hex; run in order)\n\n");
     fprintf(stderr, "programmers (-c):\n");
@@ -257,6 +259,7 @@ int main(int argc, char** argv) {
         else if(!strcmp(a, "--dump-bin"))  { if(!(v = need_val(argc, argv, &i, "--dump-bin")))  return 2; if(mem_add(mems, &nmem, 8, OP_READ,  MEM_FLASH, 'r', v)) return 2; }
         else if(!strcmp(a, "--flash-srec")) { if(!(v = need_val(argc, argv, &i, "--flash-srec"))) return 2; if(mem_add(mems, &nmem, 8, OP_WRITE, MEM_FLASH, 's', v)) return 2; }
         else if(!strcmp(a, "--dump-srec"))  { if(!(v = need_val(argc, argv, &i, "--dump-srec")))  return 2; if(mem_add(mems, &nmem, 8, OP_READ,  MEM_FLASH, 's', v)) return 2; }
+        else if(!strcmp(a, "--flash-elf"))  { if(!(v = need_val(argc, argv, &i, "--flash-elf")))  return 2; if(mem_add(mems, &nmem, 8, OP_WRITE, MEM_FLASH, 'e', v)) return 2; }
         else if(!strcmp(a, "--eeprom"))        { if(!(v = need_val(argc, argv, &i, "--eeprom")))        return 2; if(mem_add(mems, &nmem, 8, OP_WRITE,  MEM_EEPROM, 0, v)) return 2; }
         else if(!strcmp(a, "--eeprom-dump"))   { if(!(v = need_val(argc, argv, &i, "--eeprom-dump")))   return 2; if(mem_add(mems, &nmem, 8, OP_READ,   MEM_EEPROM, 0, v)) return 2; }
         else if(!strcmp(a, "--eeprom-verify")) { if(!(v = need_val(argc, argv, &i, "--eeprom-verify"))) return 2; if(mem_add(mems, &nmem, 8, OP_VERIFY, MEM_EEPROM, 0, v)) return 2; }
