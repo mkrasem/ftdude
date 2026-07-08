@@ -84,7 +84,7 @@ ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<file>[:<fmt>]
 
 `-p` selects the part (or `-p ?` to list all ~199; omit it to auto-detect by signature). `<mem>` is `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` is `w | r | v`, and `<fmt>` is `i` (Intel-HEX, default), `r` (raw binary), `h/d/b/o` (fuse/signature values) or `m` (immediate).
 
-Convenience flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (raw binary), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
+Convenience flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (raw binary), Motorola S-record via the `:s` format field, `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
 
 ### Programmers (`-c`)
 
@@ -221,6 +221,10 @@ ftdude -p m328p --flash blink.hex
 # Explicit programmer and ISP clock; raw binary
 ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
 
+# Motorola S-record — write and dump via the :s format field
+ftdude -c c232hd -p m328p -U flash:w:firmware.srec:s
+ftdude -c c232hd -p m328p -U flash:r:backup.srec:s
+
 # Read a fuse (value to stdout), then set EESAVE by name
 ftdude -c c232hd -p m328p -U hfuse:r:-:h
 ftdude -c c232hd -p m328p --fuses-set EESAVE=0
@@ -315,7 +319,7 @@ See `test/hardware/README.md` for details and safety notes.
 
 - [x] avrdude-style `-U`, EEPROM, fuse decode, raw binary, `-D` / `-n` / `-q` / `-B`
 - [x] Cross-platform hardware and unit test suites
-- [ ] Optional Motorola S-record (`:s`) support
+- [x] Motorola S-record (`:s`) read/write — data records S1/S2/S3 (1.8.0-alpha.2)
 - [x] Read the LGT ID/config region: `--id` reports SWDID, lock state and GUID non-destructively. The factory trim values (RCMCAL/RCKCAL/VCAL) live in a hardware-loaded info block, are not addressable over SWD, and survive the chip erase. Flash read-back requires `--crack` (sacrifices the first 1 KB).
 - [x] Multi-level verbosity (`-v` protocol debug, `-vv` / `--trace` raw transport byte trace)
 

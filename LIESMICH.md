@@ -84,7 +84,7 @@ ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<datei>[:<fmt>]
 
 `-p` wählt den Chip (oder `-p ?` listet alle ~199; weglassen für Auto-Erkennung per Signatur). `<mem>` ist `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` ist `w | r | v`, und `<fmt>` ist `i` (Intel-HEX, Standard), `r` (rohes Binär), `h/d/b/o` (Fuse-/Signatur-Werte) oder `m` (immediate).
 
-Komfort-Flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (rohes Binär), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Dazu `-D` (kein Auto-Erase), `-n` (Trockenlauf), `-q` (still), `-B <takt>`.
+Komfort-Flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (rohes Binär), Motorola-S-Record über das `:s`-Formatfeld, `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Dazu `-D` (kein Auto-Erase), `-n` (Trockenlauf), `-q` (still), `-B <takt>`.
 
 ### Programmer (`-c`)
 
@@ -221,6 +221,10 @@ ftdude -p m328p --flash blink.hex
 # Expliziter Programmer und ISP-Takt; rohes Binär
 ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
 
+# Motorola-S-Record — Schreiben und Sichern über das :s-Formatfeld
+ftdude -c c232hd -p m328p -U flash:w:firmware.srec:s
+ftdude -c c232hd -p m328p -U flash:r:backup.srec:s
+
 # Eine Fuse lesen (Wert nach stdout), dann EESAVE über Namen setzen
 ftdude -c c232hd -p m328p -U hfuse:r:-:h
 ftdude -c c232hd -p m328p --fuses-set EESAVE=0
@@ -315,7 +319,7 @@ Details und Sicherheitshinweise in `test/hardware/README.md`.
 
 - [x] avrdude-Stil `-U`, EEPROM, Fuse-Dekodierung, rohes Binär, `-D` / `-n` / `-q` / `-B`
 - [x] Plattformübergreifende Hardware- und Unit-Testsuiten
-- [ ] Optionaler Motorola-S-Record (`:s`)
+- [x] Motorola-S-Record (`:s`) lesen/schreiben — Datensätze S1/S2/S3 (1.8.0-alpha.2)
 - [x] LGT-ID-/Config-Bereich lesen: `--id` liefert SWDID, Lock-Zustand und GUID zerstörungsfrei. Die Werks-Trimmwerte (RCMCAL/RCKCAL/VCAL) liegen in einem hardware-geladenen Info-Block, sind über SWD nicht adressierbar und überleben den Chip-Erase. Flash-Rücklesen erfordert `--crack` (opfert die erste 1-KB-Seite).
 - [x] Mehrstufige Ausführlichkeit (`-v` Protokoll-Debug, `-vv` / `--trace` roher Transport-Byte-Trace)
 
