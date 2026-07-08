@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.2-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.3-orange)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -84,7 +84,7 @@ ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<file>[:<fmt>]
 
 `-p` selects the part (or `-p ?` to list all ~199; omit it to auto-detect by signature). `<mem>` is `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` is `w | r | v`, and `<fmt>` is `i` (Intel-HEX, default), `r` (raw binary), `h/d/b/o` (fuse/signature values) or `m` (immediate).
 
-Convenience flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (raw binary), Motorola S-record via the `:s` format field, `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
+Convenience flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (raw binary), `--flash-srec` / `--dump-srec` (Motorola S-record), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
 
 ### Programmers (`-c`)
 
@@ -221,9 +221,9 @@ ftdude -p m328p --flash blink.hex
 # Explicit programmer and ISP clock; raw binary
 ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
 
-# Motorola S-record — write and dump via the :s format field
-ftdude -c c232hd -p m328p -U flash:w:firmware.srec:s
-ftdude -c c232hd -p m328p -U flash:r:backup.srec:s
+# Motorola S-record — dedicated flags (like --flash-bin)
+ftdude -c c232hd -p m328p --flash-srec firmware.srec
+ftdude -c c232hd -p m328p --dump-srec backup.srec
 
 # Read a fuse (value to stdout), then set EESAVE by name
 ftdude -c c232hd -p m328p -U hfuse:r:-:h

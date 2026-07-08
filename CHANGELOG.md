@@ -6,6 +6,16 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.3 — 2026-07-08 (MINOR, pre-release)
+
+Adds dedicated convenience flags for the S-record format, mirroring the
+raw-binary pair.
+
+- **New `--flash-srec <file>` / `--dump-srec <file>`:** shorthand for
+  `-U flash:w:file:s` / `-U flash:r:file:s`, parallel to `--flash-bin` /
+  `--dump-bin`. Documented in `--help` and the README/LIESMICH convenience-flag
+  lists and examples.
+
 ## 1.8.0-alpha.2 — 2026-07-08 (MINOR, pre-release)
 
 Adds Motorola S-record as a file format. Still a pre-release of 1.8.0 (the
