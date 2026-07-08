@@ -16,7 +16,7 @@ int ftdude_quiet = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.3"
+#define FTDUDE_VERSION "1.8.0-alpha.4"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -46,6 +46,14 @@ static const Reg REGS[] = {
     {"lgt232r", 1, 0, lgt232r_bind,  "LGT8F328P via SWD on FT232R sync-bitbang (verify slow)"},
     {"lgt4222", 1, 0, lgt4222_bind,  "LGT8F328P via SWD on FT4222 GPIO (VERY slow -- novelty)"},
 };
+
+/* Eingabedatei laden; Format bei 'a'/keins aus dem Inhalt erraten. */
+static long load_input(char fmt, const char* path, uint8_t* img, uint32_t cap) {
+    char ef = (fmt == 0 || fmt == 'a') ? fmt_sniff(path) : fmt;
+    if(ef == 'r') return bin_load(path, img, cap);
+    if(ef == 's') return srec_load(path, img, cap);
+    return ihex_load(path, img, cap);
+}
 
 static void usage(void) {
     fprintf(stderr, "ftdude v" FTDUDE_VERSION " - FTDI/LGT multi-transport AVR flasher\n"
@@ -79,7 +87,7 @@ static void usage(void) {
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"
            "  -U {flash|eeprom|lfuse|hfuse|efuse|lock|signature}:{w|r|v}:file:fmt  avrdude-style\n"
-           "       fmt: i=Intel-HEX (default), r=raw binary, s=Motorola S-record; fuse/sig values h/d/b/o; m=immediate\n"
+           "       fmt: a=auto-detect input (default), i=Intel-HEX, r=raw binary, s=Motorola S-record (output defaults to i); fuse/sig h/d/b/o; m=immediate\n"
            "       fuses e.g.: -U hfuse:r:-:h (read -> stdout, hex) / -U hfuse:w:0xC1:m (write)\n"
            "  (combine several ops, e.g. --flash fw.hex --eeprom ee.hex; run in order)\n\n");
     fprintf(stderr, "programmers (-c):\n");
@@ -426,7 +434,7 @@ int main(int argc, char** argv) {
         }
         if(m->kind >= MEM_LFUSE) { rc = fuse_op(&pg, c, m); continue; }   /* -U lfuse/hfuse/efuse/lock:r|w|v */
         if(m->op == OP_WRITE) {                      /* flash:w / eeprom:w */
-            long len = (m->fmt == 'r' ? bin_load(m->file, img, sizeof(img)) : m->fmt == 's' ? srec_load(m->file, img, sizeof(img)) : ihex_load(m->file, img, sizeof(img)));
+            long len = load_input(m->fmt, m->file, img, sizeof(img));
             if(len < 0) { rc = 1; break; }
             fprintf(stderr, "Read %ld bytes from %s\n", len, m->file);
             if(m->kind == MEM_EEPROM) {
@@ -451,7 +459,7 @@ int main(int argc, char** argv) {
                 else { (m->fmt == 'r' ? bin_save(m->file, img, (uint32_t)nb) : m->fmt == 's' ? srec_save(m->file, img, (uint32_t)nb) : ihex_save(m->file, img, (uint32_t)nb)); fprintf(stderr, "Wrote %s\n", m->file); }
             }
         } else if(m->op == OP_VERIFY) {              /* flash:v / eeprom:v */
-            long len = (m->fmt == 'r' ? bin_load(m->file, img, sizeof(img)) : m->fmt == 's' ? srec_load(m->file, img, sizeof(img)) : ihex_load(m->file, img, sizeof(img)));
+            long len = load_input(m->fmt, m->file, img, sizeof(img));
             if(len < 0) { rc = 1; break; }
             fprintf(stderr, "Read %ld bytes from %s\n", len, m->file);
             if(m->kind == MEM_EEPROM) {

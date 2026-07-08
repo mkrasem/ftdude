@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.3-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.4-orange)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -84,7 +84,7 @@ ftdude [-c <prog>] -p <part> [--sck <kHz>] [-F] -U <mem>:<op>:<file>[:<fmt>]
 
 `-p` selects the part (or `-p ?` to list all ~199; omit it to auto-detect by signature). `<mem>` is `flash | eeprom | lfuse | hfuse | efuse | lock | signature`, `<op>` is `w | r | v`, and `<fmt>` is `i` (Intel-HEX, default), `r` (raw binary), `h/d/b/o` (fuse/signature values) or `m` (immediate).
 
-Convenience flags: `--flash` / `--verify` / `--dump` (Intel-HEX), `--flash-bin` / `--dump-bin` (raw binary), `--flash-srec` / `--dump-srec` (Motorola S-record), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
+Convenience flags: `--flash` / `--verify` (auto-detect input), `--dump` (Intel-HEX output), `--flash-bin` / `--dump-bin` (raw binary), `--flash-srec` / `--dump-srec` (Motorola S-record), `--eeprom` / `--eeprom-verify` / `--eeprom-dump`, `--fuses`, `--fuses-set NAME=0|1 …`, `--id`, `--erase`. Plus `-D` (no auto-erase), `-n` (dry-run), `-q` (quiet), `-B <clock>`.
 
 ### Programmers (`-c`)
 
@@ -275,7 +275,9 @@ against the healthy capture above.
 
 ## avrdude compatibility
 
-ftdude speaks the avrdude CLI **for its domain** (classic AVRs over ISP): `-c/-p/-P`, `-U mem:op:file:fmt`, formats `i`/`r`/`s`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP clock), multiple `-U`, stdout/stderr separation, `-p ?` / `-c ?`. `-b <baud>` is accepted and ignored.
+ftdude speaks the avrdude CLI **for its domain** (classic AVRs over ISP): `-c/-p/-P`, `-U mem:op:file:fmt`, formats `a`/`i`/`r`/`s`/`h`/`d`/`b`/`o`/`m`, `-e/-D/-n/-q/-F/-V/-v`, `-B` (ISP clock), multiple `-U`, stdout/stderr separation, `-p ?` / `-c ?`. `-b <baud>` is accepted and ignored.
+
+**Input format is auto-detected** from the file contents: `:` -> Intel-HEX, `S`+digit -> S-record, otherwise raw binary. So `--flash` / `--verify` and `-U ...:w`/`:v` accept any of the three with no suffix; force one with `:i`/`:r`/`:s` (or `--flash-bin` / `--flash-srec`). Output defaults to Intel-HEX.
 
 **Deliberately out of scope** (ftdude is FTDI + LGT, ISP + SWD):
 

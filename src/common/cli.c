@@ -38,11 +38,11 @@ int cli_parse_memspec(const char* s, MemSpec* out) {
     else { fprintf(stderr, "ftdude: unknown op '%s'\n", op); return -1; }
 
     /* Rest = datei[:fmt]; Format nur abschneiden, wenn letztes Segment ein einzelner
-     * Format-Buchstabe ist (i/r/s/h/d/b/o/m) -> C:\.. bleibt heil. */
+     * Format-Buchstabe ist (a/i/r/s/h/d/b/o/m) -> C:\.. bleibt heil. */
     char* rest = c2 + 1;
     if(!*rest) return -1;                        /* leere Datei */
     char* lastc = strrchr(rest, ':');
-    if(lastc && lastc[1] && !lastc[2] && strchr("irshdbom", lastc[1])) {
+    if(lastc && lastc[1] && !lastc[2] && strchr("airshdbom", lastc[1])) {
         out->fmt = lastc[1];
         *lastc = 0;
     } else {

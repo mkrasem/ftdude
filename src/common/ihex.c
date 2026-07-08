@@ -77,3 +77,17 @@ int bin_save(const char* path, const uint8_t* img, uint32_t len) {
     if(f != stdout) fclose(f);
     return n == len ? 0 : -1;
 }
+
+/* Format aus Dateiinhalt erraten (Auto-Erkennung des Eingabeformats):
+ * ':' -> Intel-HEX, 'S'+Ziffer -> S-Record, sonst roh/binaer. */
+char fmt_sniff(const char* path) {
+    FILE* f = fopen(path, "rb");
+    if(!f) return 'i';                 /* Fehler faellt im eigentlichen Loader auf */
+    int c;
+    do { c = fgetc(f); } while(c==' '||c=='\t'||c=='\r'||c=='\n');   /* fuehrende Leerzeichen */
+    char r = 'r';
+    if(c == ':') { if(hx(fgetc(f)) >= 0) r = 'i'; }                    /* Intel-HEX: ':' + Hex */
+    else if(c=='S' || c=='s') { int d=fgetc(f); if(d>='0'&&d<='9' && hx(fgetc(f))>=0) r = 's'; }
+    fclose(f);
+    return r;
+}

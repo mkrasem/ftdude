@@ -6,6 +6,20 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.4 — 2026-07-08 (MINOR, pre-release)
+
+Auto-detects the input file format from its contents, so a format suffix is no
+longer needed on input.
+
+- **Auto-detect on input (new default):** reading a file for write/verify now
+  sniffs the format -- `:` -> Intel-HEX, `S`+digit -> Motorola S-record,
+  otherwise raw binary. `--flash` / `--verify` and `-U ...:w`/`:v` accept any of
+  the three with no suffix. An explicit `:i`/`:r`/`:s` (or `--flash-bin` /
+  `--flash-srec`) still forces a format; output still defaults to Intel-HEX.
+- **New format code `a`** (auto), accepted in the `fmt` field and the whitelist.
+- **New `fmt_sniff()` in `ihex.c`** (declared in `ihex.h`); `main.c` routes input
+  loads through a `load_input()` helper.
+
 ## 1.8.0-alpha.3 — 2026-07-08 (MINOR, pre-release)
 
 Adds dedicated convenience flags for the S-record format, mirroring the
