@@ -6,6 +6,22 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.10 — 2026-07-19 (docs only, pre-release)
+
+Complete header maps for the common eval boards — no code changes beyond the
+version string.
+
+- **New README/LIESMICH section "Module and eval-board headers":** full pin
+  tables for the FT2232H Mini Module (CN2/CN3), the FT4232H Mini Module
+  (CN2/CN3), the UMFT4222EV (JP4/JP5 plus mode-0 and power jumpers) and the
+  UM232R (24-pin DIP), each annotated with the ftdude role per transport and
+  the matching `--led` pin.
+- **Verified against** DS_FT2232H_Mini_Module (FT_000114),
+  DS_FT4232H_Mini_Module (FT_000115), DS_UMFT4222EV (FT_001057) and
+  DS_UM232R (FT_000051). Bus-power straps, the scrambled AC/BD pin runs on
+  the Mini-Module headers and the chip-reset-vs-target-reset pitfalls are
+  called out per board; sources list extended accordingly.
+
 ## 1.8.0-alpha.9 — 2026-07-09 (MINOR, pre-release, EXPERIMENTAL)
 
 New `c0-c3` bus: the on-board LEDs of FT232R adapter boards, no soldering.

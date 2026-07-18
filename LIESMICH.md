@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.9-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.10-orange)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
@@ -195,6 +195,134 @@ Die Rollenzuordnung ist immer gleich: MPSSE nutzt xDBUS0=SCK, xDBUS1=MOSI, xDBUS
 | MISO | MISO | 9 | JP5.8 |
 | RESET | GPIO3 | 16 | JP4.7 |
 
+#### Modul- und Eval-Board-Header
+
+Vollständige Header-Karten für die vier Boards, die diesem Projekt am häufigsten begegnen — verifiziert gegen die FTDI-Board-Datenblätter (Dokumentnummern in der Quellenzeile unten). Die Zeilen folgen der Pin-Reihenfolge des Steckers; die verwürfelten Läufe — AC1 vor AC0 beim FT2232H, BD1 vor BD0 beim FT4232H — sind so sichtbar statt überraschend.
+
+**FT2232H-Mini-Modul — CN2 (Kanal A + ACBUS).** Bus-Power braucht zwei Brückensätze: VBUS→VCC (CN3-1 nach CN3-3) und V3V3→VIO (CN2-1/3/5 nach CN2-11, CN2-21, CN3-12 und CN3-22).
+
+| CN2-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 · 3 · 5 | V3V3 | 3,3-V-Ausgang — für Bus-Power auf die VIO-Pins brücken |
+| 2 · 4 · 6 | GND | Masse |
+| 7 | AD0 | SCK (`mpsse`) · SWC (`lgt`, `lgtfast`) |
+| 8 | RESET# | setzt den FT2232H selbst zurück — **nicht** das Target-RESET |
+| 9 | AD2 | MISO (`mpsse`) · RSTN (`lgt`) · SWD-Sense (`lgtfast`, mit AD1 gebrückt) |
+| 10 | AD1 | MOSI (`mpsse`) · SWD (`lgt`) · SWD-Treiber (`lgtfast`) |
+| 11 · 21 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
+| 12 | AD3 | RESET (`mpsse`) · frei (`lgt`) · RSTN (`lgtfast`) |
+| 13 | AD5 | frei — `--led 5` |
+| 14 | AD4 | frei — `--led 4` |
+| 15 | AD7 | frei — `--led 7` |
+| 16 | AD6 | frei — `--led 6` |
+| 17 | AC1 | frei — `--led ac1` |
+| 18 | AC0 | frei — `--led ac0` |
+| 19 | AC3 | frei — `--led ac3` |
+| 20 | AC2 | frei — `--led ac2` |
+| 22 | AC4 | frei — `--led ac4` |
+| 23 | AC6 | frei — `--led ac6` |
+| 24 | AC5 | frei — `--led ac5` |
+| 25 | SUSPEND# | Statusausgang des Chips — nicht als LED-Pin nutzbar |
+| 26 | AC7 | frei — `--led ac7` |
+
+**FT2232H-Mini-Modul — CN3 (Versorgung, EEPROM, Kanal B):**
+
+| CN3-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 | VBUS | USB-5-V-Ausgang — für Bus-Power nach CN3-3 brücken |
+| 2 · 4 | GND | Masse |
+| 3 | VCC | 5-V-Reglereingang (von CN3-1 oder externer Versorgung) |
+| 5 · 6 · 7 | CS · CLK · DATA | Konfigurations-EEPROM — unbeschaltet lassen |
+| 8 | PWREN# | Statusausgang des Chips |
+| 9–17 | BC7…BC0 | Kanal-B-ACBUS, komplett frei: 9=BC7 10=BC6 11=BC5 13=BC4 14=BC3 15=BC2 16=BC1 17=BC0 |
+| 12 · 22 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
+| 18–26 | BD7…BD0 | Kanal-B-ADBUS, komplett frei (z. B. unabhängige LED): 18=BD7 19=BD6 20=BD5 21=BD4 23=BD3 24=BD2 25=BD1 26=BD0 |
+
+**FT4232H-Mini-Modul — CN2 (Kanäle A und B).** Gleiche Bus-Power-Brücken wie beim FT2232H-Modul: VBUS→VCC (CN3-1 nach CN3-3), V3V3→VIO (CN2-1/3/5 nach CN2-11, CN2-21, CN3-12 und CN3-22). Der Chip hat keinen ACBUS — `--led ac*` wird beim Öffnen abgewiesen; die LED-Pins sind AD4–AD7.
+
+| CN2-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 · 3 · 5 | V3V3 | 3,3-V-Ausgang — für Bus-Power auf die VIO-Pins brücken |
+| 2 · 4 · 6 | GND | Masse |
+| 7 | AD0 | SCK (`mpsse`/`ft4232`) · SWC (`lgt`, `lgtfast`) |
+| 8 | RESET# | setzt den FT4232H selbst zurück — **nicht** das Target-RESET |
+| 9 | AD2 | MISO (`mpsse`) · RSTN (`lgt`) · SWD-Sense (`lgtfast`, mit AD1 gebrückt) |
+| 10 | AD1 | MOSI (`mpsse`) · SWD (`lgt`) · SWD-Treiber (`lgtfast`) |
+| 11 · 21 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
+| 12 | AD3 | RESET (`mpsse`) · frei (`lgt`) · RSTN (`lgtfast`) |
+| 13 | AD5 | frei — `--led 5` |
+| 14 | AD4 | frei — `--led 4` |
+| 15 | AD7 | frei — `--led 7` |
+| 16 | AD6 | frei — `--led 6` |
+| 17–24 · 26 | BD1…BD7 | Kanal B (MPSSE-fähig), komplett frei: 17=BD1 18=BD0 19=BD3 20=BD2 22=BD4 23=BD6 24=BD5 26=BD7 |
+| 25 | SUSPEND# | Statusausgang des Chips |
+
+**FT4232H-Mini-Modul — CN3 (Versorgung, EEPROM, Kanäle C und D):**
+
+| CN3-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 | VBUS | USB-5-V-Ausgang — für Bus-Power nach CN3-3 brücken |
+| 2 · 4 | GND | Masse |
+| 3 | VCC | 5-V-Reglereingang |
+| 5 · 6 · 7 | CS · CLK · DATA | Konfigurations-EEPROM — unbeschaltet lassen |
+| 8 | PWREN# | Statusausgang des Chips |
+| 9–17 | DD7…DD0 | Kanal D (nur UART/Bitbang), frei: 9=DD7 10=DD6 11=DD5 13=DD4 14=DD3 15=DD2 16=DD1 17=DD0 |
+| 12 · 22 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
+| 18–26 | CD7…CD0 | Kanal C (nur UART/Bitbang), frei: 18=CD7 19=CD6 20=CD5 21=CD4 23=CD3 24=CD2 25=CD1 26=CD0 |
+
+**UMFT4222EV — JP5 (SPI-Seite) und JP4 (GPIO-Seite).** Mode 0 für ftdude: JP2 und JP3 jeweils in Stellung 2-3 (DCNF0 = DCNF1 = 0). Bus-Power: JP9 gesteckt (Default); 3,3-V-I/O: JP8 gesteckt (VOUT3V3→VCCIO).
+
+| JP5-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 | VCCIO | I/O-Versorgung — per JP8 aus VOUT3V3 gespeist |
+| 2 | VOUT3V3 | 3,3-V-Ausgang (insgesamt ≤ 100 mA) — Target-VCC, ICSP 2 |
+| 3 · 6 · 10 · 12 | GND | Masse — ICSP 6 |
+| 4 | IO3 | Quad-SPI-Bit 3 — frei |
+| 5 | IO2 | Quad-SPI-Bit 2 — frei |
+| 7 | MOSI | MOSI (`ft4222`) — ICSP 4 |
+| 8 | MISO | MISO (`ft4222`) — ICSP 1 |
+| 9 | SCK | SCK (`ft4222`) — ICSP 3 |
+| 11 | RESET# | setzt den FT4222H selbst zurück — **nicht** das Target-RESET |
+
+| JP4-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 | VBUS | USB-5-V-Ausgang |
+| 2 | VCCIN | Chip-Versorgung — per JP9 aus VBUS (Default) |
+| 3 · 8 · 12 | GND | Masse |
+| 4 | GPIO0 | SWC (`lgt4222`) · `--led g0` (`ft4222`) |
+| 5 | GPIO1 | SWD (`lgt4222`) · `--led g1` (`ft4222`) |
+| 6 | GPIO2 | RSTN (`lgt4222`) · `--led g2` (`ft4222`) — ab Werk SUSP_OUT, wird beim Öffnen freigegeben |
+| 7 | GPIO3 | Target-RESET (`ft4222`, ICSP 5) · `--led g3` (`lgt4222`) |
+| 9 | SS0O | Hardware-Chipselect — von ftdude ungenutzt |
+| 10 | BCD_DET | Ladeport-Erkennung — frei |
+| 11 | SS | Slave-Select-Eingang — im Master-Betrieb laut Datenblatt auf High legen |
+
+**UM232R (24-Pin-DIP).** J2 gesteckt = Bus-Power (Default); J1 in Stellung 1-2 = 3,3-V-I/O. Die CBUS-Pins liegen auf den DIP-Pins — Onboard-LEDs hat das UM232R keine.
+
+| DIP-Pin | Signal | Nutzung durch ftdude |
+|---|---|---|
+| 1 | TXD = D0 | SCK (`bitbang`) · SWC (`lgt232r`) — ICSP 3 |
+| 2 | DTR# = D4 | frei — `--led d4` |
+| 3 | RTS# = D2 | MISO (`bitbang`) — ICSP 1 |
+| 4 | VIO | I/O-Pegel; J1 1-2 = 3,3 V — Target-VCC-Abgriff, ICSP 2 |
+| 5 | RXD = D1 | MOSI (`bitbang`) · SWD (`lgt232r`) — ICSP 4 |
+| 6 | RI# = D7 | frei — `--led d7` |
+| 7 · 24 | GND | Masse — ICSP 6 |
+| 8 | DSR# = D5 | frei — `--led d5` |
+| 9 | DCD# = D6 | frei — `--led d6` |
+| 10 | CTS# = D3 | RESET (`bitbang`) · RSTN (`lgt232r`) — ICSP 5 |
+| 11 | CB4 | CBUS4 — kein `--led` (nur c0–c3) |
+| 12 | CB2 | `--led c2` (vorher per FT_Prog auf I/O MODE stellen) |
+| 13 | SLD | USB-Schirm |
+| 14 | USB | USB-5-V-Ausgang |
+| 15 · 21 | VCC | Versorgungsschiene des Moduls |
+| 16 · 17 | PU2 · PU1 | nur für Self-Power-Beschaltung |
+| 18 | CB3 | `--led c3` (vorher per FT_Prog auf I/O MODE stellen) |
+| 19 | 3V3 | 3,3-V-Ausgang (≤ 50 mA) |
+| 20 | RST# | setzt den FT232R selbst zurück — **nicht** das Target-RESET |
+| 22 | CB1 | `--led c1` — ab Werk RXLED# |
+| 23 | CB0 | `--led c0` — ab Werk TXLED# |
+
 #### SWD-Pinbelegung (LGT8F328P)
 
 Die drei `lgt*`-Routen verwenden feste Leitungen (definiert am Kopf der jeweiligen Transport-Quelldatei):
@@ -210,7 +338,7 @@ Die drei `lgt*`-Routen verwenden feste Leitungen (definiert am Kopf der jeweilig
 
 Für nackte H-Serien-Chips gelten die ersten drei Signalspalten der MPSSE-Tabelle oben (SCK-Spalte = SWC, MOSI-Spalte = SWD, MISO-Spalte = RSTN); ADBUS3 bleibt frei. LGT-SWD läuft nur auf der H-Serie, nicht auf dem FT2232D. GPIO2 des FT4222H ist ab Werk als SUSP_OUT belegt — ftdude gibt den Pin beim Öffnen per `SetSuspendOut` frei.
 
-Eval-Boards beschriften ihre Header mit den xDBUS-Signalnamen — dort genügt die Rollentabelle oben. Die IC-Pinnummern von FT4233HP/FT4232HP und FT2233HP/FT2232HP wurden hier nicht gegengeprüft — siehe DS_FT4233HP / DS_FT2233HP, Abschnitt 3.4. Quellen: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP-Datenblatt (FT_001484), DS_FT232RN, DS_FT245R(N), DS_FT4222H, AN_184 (FT_000507), DS_UMFT4222EV.
+Header-Karten für die FT2232H-/FT4232H-Mini-Module, das UMFT4222EV und das UM232R stehen oben; andere Breakouts beschriften ihre Header mit den xDBUS-Signalnamen — dort genügt die Rollentabelle. Die IC-Pinnummern von FT4233HP/FT4232HP und FT2233HP/FT2232HP wurden hier nicht gegengeprüft — siehe DS_FT4233HP / DS_FT2233HP, Abschnitt 3.4. Quellen: DS_FT232H, DS_FT2232H, DS_FT4232H (FT_000060), DS_FT2232D, FT233HP/FT232HP-Datenblatt (FT_001484), DS_FT232RN, DS_FT245R(N), DS_FT4222H, AN_184 (FT_000507), DS_UMFT4222EV (FT_001057), DS_FT2232H_Mini_Module (FT_000114), DS_FT4232H_Mini_Module (FT_000115), DS_UM232R (FT_000051).
 
 Die Pin-Bit-Zuordnungen stehen jeweils am Kopf der Transport-Quelldatei und lassen sich leicht ändern.
 
