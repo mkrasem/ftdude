@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.10-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.11-orange)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -197,131 +197,262 @@ The role assignment never changes: MPSSE uses xDBUS0=SCK, xDBUS1=MOSI, xDBUS2=MI
 
 #### Module and eval-board headers
 
-Complete header maps for the four boards this project meets most often, verified against the FTDI board datasheets (document numbers in the sources line below). Rows follow the connector pin order, so the scrambled runs — AC1 sitting before AC0 on the FT2232H, BD1 before BD0 on the FT4232H — are visible instead of surprising.
+Complete header maps for the four boards this project meets most often, in the same column scheme as the C232HD table above: one role column per transport, verified against the FTDI board datasheets (document numbers in the sources line). Every connector pin is listed individually under its real designation (CN2-7, CN3-9, JP5-1 …); rows follow the connector's pin order, so the scrambled runs (AC1 before AC0, BD1 before BD0) are visible. "free" = the transport could drive the pin but doesn't; "—" = a supply, status or other-channel pin outside the transport's reach. Every possible channel is listed.
 
-**FT2232H Mini Module — CN2 (channel A + ACBUS).** Bus-powered operation needs two strap sets: VBUS→VCC (CN3-1 to CN3-3) and V3V3→VIO (CN2-1/3/5 to CN2-11, CN2-21, CN3-12 and CN3-22).
+**FT2232H Mini Module.** Two MPSSE channels: channel A on CN2, channel B on CN3 — both can do ISP/SWD. ftdude opens channel A by default; select channel B by its device index with `-P`. Bus power needs two straps: VBUS→VCC (CN3-1 to CN3-3) and V3V3→VIO (CN2-1/3/5 to CN2-11, CN2-21, CN3-12, CN3-22).
 
-| CN2 pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 · 3 · 5 | V3V3 | 3.3 V output — strap to the VIO pins for bus power |
-| 2 · 4 · 6 | GND | ground |
-| 7 | AD0 | SCK (`mpsse`) · SWC (`lgt`, `lgtfast`) |
-| 8 | RESET# | resets the FT2232H itself — **not** the target RESET |
-| 9 | AD2 | MISO (`mpsse`) · RSTN (`lgt`) · SWD sense (`lgtfast`, bridged with AD1) |
-| 10 | AD1 | MOSI (`mpsse`) · SWD (`lgt`) · SWD drive (`lgtfast`) |
-| 11 · 21 | VIO | VCCIO feed (strap from V3V3) |
-| 12 | AD3 | RESET (`mpsse`) · free (`lgt`) · RSTN (`lgtfast`) |
-| 13 | AD5 | free — `--led 5` |
-| 14 | AD4 | free — `--led 4` |
-| 15 | AD7 | free — `--led 7` |
-| 16 | AD6 | free — `--led 6` |
-| 17 | AC1 | free — `--led ac1` |
-| 18 | AC0 | free — `--led ac0` |
-| 19 | AC3 | free — `--led ac3` |
-| 20 | AC2 | free — `--led ac2` |
-| 22 | AC4 | free — `--led ac4` |
-| 23 | AC6 | free — `--led ac6` |
-| 24 | AC5 | free — `--led ac5` |
-| 25 | SUSPEND# | chip status output — not usable as an LED pin |
-| 26 | AC7 | free — `--led ac7` |
+**CN2 — channel A (ADBUS + ACBUS):**
 
-**FT2232H Mini Module — CN3 (supply, EEPROM, channel B):**
+| CN pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN2-1 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-2 | GND | GND | GND | GND |
+| CN2-3 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-4 | GND | GND | GND | GND |
+| CN2-5 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-6 | GND | GND | GND | GND |
+| CN2-7 | AD0 | SCK | SWC | SWC |
+| CN2-8 | RESET# | — | — | — |
+| CN2-9 | AD2 | MISO | RSTN | SWD (bridged) |
+| CN2-10 | AD1 | MOSI | SWD | SWD (bridged) |
+| CN2-11 | VIO | VIO | VIO | VIO |
+| CN2-12 | AD3 | RESET | free | RSTN |
+| CN2-13 | AD5 | free | free | free |
+| CN2-14 | AD4 | free | free | free |
+| CN2-15 | AD7 | free | free | free |
+| CN2-16 | AD6 | free | free | free |
+| CN2-17 | AC1 | free | free | free |
+| CN2-18 | AC0 | free | free | free |
+| CN2-19 | AC3 | free | free | free |
+| CN2-20 | AC2 | free | free | free |
+| CN2-21 | VIO | VIO | VIO | VIO |
+| CN2-22 | AC4 | free | free | free |
+| CN2-23 | AC6 | free | free | free |
+| CN2-24 | AC5 | free | free | free |
+| CN2-25 | SUSPEND# | — | — | — |
+| CN2-26 | AC7 | free | free | free |
 
-| CN3 pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 | VBUS | USB 5 V (output) — strap to CN3-3 for bus power |
-| 2 · 4 | GND | ground |
-| 3 | VCC | 5 V regulator input (from CN3-1 or an external supply) |
-| 5 · 6 · 7 | CS · CLK · DATA | configuration EEPROM — leave unconnected |
-| 8 | PWREN# | chip status output |
-| 9–17 | BC7…BC0 | channel B ACBUS, entirely free: 9=BC7 10=BC6 11=BC5 13=BC4 14=BC3 15=BC2 16=BC1 17=BC0 |
-| 12 · 22 | VIO | VCCIO feed (strap from V3V3) |
-| 18–26 | BD7…BD0 | channel B ADBUS, entirely free (e.g. an independent LED): 18=BD7 19=BD6 20=BD5 21=BD4 23=BD3 24=BD2 25=BD1 26=BD0 |
+AD4–AD7 are the `--led 4-7` pins, AC0–AC7 the `--led ac0-ac7` pins. `RESET#` (CN2-8) resets the FT2232H itself — **not** the target RESET; `SUSPEND#` is a status output.
 
-**FT4232H Mini Module — CN2 (channels A and B).** Same bus-power straps as the FT2232H module: VBUS→VCC (CN3-1 to CN3-3), V3V3→VIO (CN2-1/3/5 to CN2-11, CN2-21, CN3-12 and CN3-22). There is no ACBUS on this chip — `--led ac*` is rejected at open; the LED pins are AD4–AD7.
+**CN3 — channel B (BDBUS + BCBUS, supply, EEPROM):**
 
-| CN2 pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 · 3 · 5 | V3V3 | 3.3 V output — strap to the VIO pins for bus power |
-| 2 · 4 · 6 | GND | ground |
-| 7 | AD0 | SCK (`mpsse`/`ft4232`) · SWC (`lgt`, `lgtfast`) |
-| 8 | RESET# | resets the FT4232H itself — **not** the target RESET |
-| 9 | AD2 | MISO (`mpsse`) · RSTN (`lgt`) · SWD sense (`lgtfast`, bridged with AD1) |
-| 10 | AD1 | MOSI (`mpsse`) · SWD (`lgt`) · SWD drive (`lgtfast`) |
-| 11 · 21 | VIO | VCCIO feed (strap from V3V3) |
-| 12 | AD3 | RESET (`mpsse`) · free (`lgt`) · RSTN (`lgtfast`) |
-| 13 | AD5 | free — `--led 5` |
-| 14 | AD4 | free — `--led 4` |
-| 15 | AD7 | free — `--led 7` |
-| 16 | AD6 | free — `--led 6` |
-| 17–24 · 26 | BD1…BD7 | channel B (MPSSE-capable), entirely free: 17=BD1 18=BD0 19=BD3 20=BD2 22=BD4 23=BD6 24=BD5 26=BD7 |
-| 25 | SUSPEND# | chip status output |
+| CN pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN3-1 | VBUS | — | — | — |
+| CN3-2 | GND | GND | GND | GND |
+| CN3-3 | VCC | — | — | — |
+| CN3-4 | GND | GND | GND | GND |
+| CN3-5 | CS | — | — | — |
+| CN3-6 | CLK | — | — | — |
+| CN3-7 | DATA | — | — | — |
+| CN3-8 | PWREN# | — | — | — |
+| CN3-9 | BC7 | free | free | free |
+| CN3-10 | BC6 | free | free | free |
+| CN3-11 | BC5 | free | free | free |
+| CN3-12 | VIO | VIO | VIO | VIO |
+| CN3-13 | BC4 | free | free | free |
+| CN3-14 | BC3 | free | free | free |
+| CN3-15 | BC2 | free | free | free |
+| CN3-16 | BC1 | free | free | free |
+| CN3-17 | BC0 | free | free | free |
+| CN3-18 | BD7 | free | free | free |
+| CN3-19 | BD6 | free | free | free |
+| CN3-20 | BD5 | free | free | free |
+| CN3-21 | BD4 | free | free | free |
+| CN3-22 | VIO | VIO | VIO | VIO |
+| CN3-23 | BD3 | RESET | free | RSTN |
+| CN3-24 | BD2 | MISO | RSTN | SWD (bridged) |
+| CN3-25 | BD1 | MOSI | SWD | SWD (bridged) |
+| CN3-26 | BD0 | SCK | SWC | SWC |
 
-**FT4232H Mini Module — CN3 (supply, EEPROM, channels C and D):**
+The channel-B roles apply once you open channel B via `-P`; by default (channel A active) all of CN3 is free — ideal for an independent LED. BD4–BD7 are then the low-byte `--led` pins, BC0–BC7 the high-byte ones. CS/CLK/DATA belong to the configuration EEPROM (leave unconnected).
 
-| CN3 pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 | VBUS | USB 5 V (output) — strap to CN3-3 for bus power |
-| 2 · 4 | GND | ground |
-| 3 | VCC | 5 V regulator input |
-| 5 · 6 · 7 | CS · CLK · DATA | configuration EEPROM — leave unconnected |
-| 8 | PWREN# | chip status output |
-| 9–17 | DD7…DD0 | channel D (UART/bit-bang only), free: 9=DD7 10=DD6 11=DD5 13=DD4 14=DD3 15=DD2 16=DD1 17=DD0 |
-| 12 · 22 | VIO | VCCIO feed (strap from V3V3) |
-| 18–26 | CD7…CD0 | channel C (UART/bit-bang only), free: 18=CD7 19=CD6 20=CD5 21=CD4 23=CD3 24=CD2 25=CD1 26=CD0 |
+**FT4232H Mini Module.** Of the four channels only A and B can do MPSSE — and both sit on CN2. Channel A is the default, select channel B with `-P`; exactly one channel is active per run. Same bus-power straps as the FT2232H module. The chip has **no** high byte — `--led ac*` is rejected at open; the LED pins are AD4–AD7 (channel A) or BD4–BD7 (channel B).
 
-**UMFT4222EV — JP5 (SPI side) and JP4 (GPIO side).** Mode 0 for ftdude: JP2 and JP3 both in position 2-3 (DCNF0 = DCNF1 = 0). Bus power: JP9 fitted (default); 3.3 V I/O: JP8 fitted (VOUT3V3→VCCIO).
+**CN2 — channels A and B (both MPSSE-capable):**
 
-| JP5 pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 | VCCIO | I/O supply — fed from VOUT3V3 via JP8 |
-| 2 | VOUT3V3 | 3.3 V output (≤ 100 mA in total) — target VCC, ICSP 2 |
-| 3 · 6 · 10 · 12 | GND | ground — ICSP 6 |
-| 4 | IO3 | quad-SPI bit 3 — free |
-| 5 | IO2 | quad-SPI bit 2 — free |
-| 7 | MOSI | MOSI (`ft4222`) — ICSP 4 |
-| 8 | MISO | MISO (`ft4222`) — ICSP 1 |
-| 9 | SCK | SCK (`ft4222`) — ICSP 3 |
-| 11 | RESET# | resets the FT4222H itself — **not** the target RESET |
+| CN pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN2-1 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-2 | GND | GND | GND | GND |
+| CN2-3 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-4 | GND | GND | GND | GND |
+| CN2-5 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-6 | GND | GND | GND | GND |
+| CN2-7 | AD0 (ch A) | SCK | SWC | SWC |
+| CN2-8 | RESET# | — | — | — |
+| CN2-9 | AD2 (ch A) | MISO | RSTN | SWD (bridged) |
+| CN2-10 | AD1 (ch A) | MOSI | SWD | SWD (bridged) |
+| CN2-11 | VIO | VIO | VIO | VIO |
+| CN2-12 | AD3 (ch A) | RESET | free | RSTN |
+| CN2-13 | AD5 (ch A) | free | free | free |
+| CN2-14 | AD4 (ch A) | free | free | free |
+| CN2-15 | AD7 (ch A) | free | free | free |
+| CN2-16 | AD6 (ch A) | free | free | free |
+| CN2-17 | BD1 (ch B) | MOSI | SWD | SWD (bridged) |
+| CN2-18 | BD0 (ch B) | SCK | SWC | SWC |
+| CN2-19 | BD3 (ch B) | RESET | free | RSTN |
+| CN2-20 | BD2 (ch B) | MISO | RSTN | SWD (bridged) |
+| CN2-21 | VIO | VIO | VIO | VIO |
+| CN2-22 | BD4 (ch B) | free | free | free |
+| CN2-23 | BD6 (ch B) | free | free | free |
+| CN2-24 | BD5 (ch B) | free | free | free |
+| CN2-25 | SUSPEND# | — | — | — |
+| CN2-26 | BD7 (ch B) | free | free | free |
 
-| JP4 pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 | VBUS | USB 5 V (output) |
-| 2 | VCCIN | chip supply — from VBUS via JP9 (default) |
-| 3 · 8 · 12 | GND | ground |
-| 4 | GPIO0 | SWC (`lgt4222`) · `--led g0` (`ft4222`) |
-| 5 | GPIO1 | SWD (`lgt4222`) · `--led g1` (`ft4222`) |
-| 6 | GPIO2 | RSTN (`lgt4222`) · `--led g2` (`ft4222`) — ships as SUSP_OUT, freed at open |
-| 7 | GPIO3 | target RESET (`ft4222`, ICSP 5) · `--led g3` (`lgt4222`) |
-| 9 | SS0O | hardware chip select — unused by ftdude |
-| 10 | BCD_DET | battery-charger detect — free |
-| 11 | SS | slave-select input — tie high in master mode per the datasheet |
+The `mpsse` column doubles as `ft4232`. `RESET#` (CN2-8) is the chip reset, not the target RESET.
 
-**UM232R (24-pin DIP).** J2 fitted = bus powered (default); J1 in position 1-2 = 3.3 V I/O. The CBUS pins sit on the DIP pins — the UM232R has no on-board LEDs.
+**CN3 — channels C and D (UART/bit-bang only):**
 
-| DIP pin | Signal | Use in ftdude |
-|---|---|---|
-| 1 | TXD = D0 | SCK (`bitbang`) · SWC (`lgt232r`) — ICSP 3 |
-| 2 | DTR# = D4 | free — `--led d4` |
-| 3 | RTS# = D2 | MISO (`bitbang`) — ICSP 1 |
-| 4 | VIO | I/O level; J1 1-2 = 3.3 V — target VCC tap, ICSP 2 |
-| 5 | RXD = D1 | MOSI (`bitbang`) · SWD (`lgt232r`) — ICSP 4 |
-| 6 | RI# = D7 | free — `--led d7` |
-| 7 · 24 | GND | ground — ICSP 6 |
-| 8 | DSR# = D5 | free — `--led d5` |
-| 9 | DCD# = D6 | free — `--led d6` |
-| 10 | CTS# = D3 | RESET (`bitbang`) · RSTN (`lgt232r`) — ICSP 5 |
-| 11 | CB4 | CBUS4 — no `--led` (only c0–c3) |
-| 12 | CB2 | `--led c2` (reprogram to I/O MODE first) |
-| 13 | SLD | USB shield |
-| 14 | USB | USB 5 V output |
-| 15 · 21 | VCC | module supply rail |
-| 16 · 17 | PU2 · PU1 | self-powered wiring only |
-| 18 | CB3 | `--led c3` (reprogram to I/O MODE first) |
-| 19 | 3V3 | 3.3 V output (≤ 50 mA) |
-| 20 | RST# | resets the FT232R itself — **not** the target RESET |
-| 22 | CB1 | `--led c1` — ships as RXLED# |
-| 23 | CB0 | `--led c0` — ships as TXLED# |
+| CN pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN3-1 | VBUS | — | — | — |
+| CN3-2 | GND | GND | GND | GND |
+| CN3-3 | VCC | — | — | — |
+| CN3-4 | GND | GND | GND | GND |
+| CN3-5 | CS | — | — | — |
+| CN3-6 | CLK | — | — | — |
+| CN3-7 | DATA | — | — | — |
+| CN3-8 | PWREN# | — | — | — |
+| CN3-9 | DD7 | — | — | — |
+| CN3-10 | DD6 | — | — | — |
+| CN3-11 | DD5 | — | — | — |
+| CN3-12 | VIO | VIO | VIO | VIO |
+| CN3-13 | DD4 | — | — | — |
+| CN3-14 | DD3 | — | — | — |
+| CN3-15 | DD2 | — | — | — |
+| CN3-16 | DD1 | — | — | — |
+| CN3-17 | DD0 | — | — | — |
+| CN3-18 | CD7 | — | — | — |
+| CN3-19 | CD6 | — | — | — |
+| CN3-20 | CD5 | — | — | — |
+| CN3-21 | CD4 | — | — | — |
+| CN3-22 | VIO | VIO | VIO | VIO |
+| CN3-23 | CD3 | — | — | — |
+| CN3-24 | CD2 | — | — | — |
+| CN3-25 | CD1 | — | — | — |
+| CN3-26 | CD0 | — | — | — |
+
+Channels C and D can't do MPSSE — so they're out of reach for ftdude's transports ("—"). They remain usable as GPIO for other tools.
+
+**UMFT4222EV.** Mode 0 for ftdude: JP2 and JP3 each in position 2-3 (DCNF0 = DCNF1 = 0). Bus power: JP9 fitted (default); 3.3 V I/O: JP8 fitted (VOUT3V3→VCCIO).
+
+**JP5 — SPI side:**
+
+| JP pin | Signal | ft4222 ISP | lgt4222 |
+|---|---|---|---|
+| JP5-1 | VCCIO | VCCIO | VCCIO |
+| JP5-2 | VOUT3V3 | VCC | VCC |
+| JP5-3 | GND | GND | GND |
+| JP5-4 | IO3 | free | free |
+| JP5-5 | IO2 | free | free |
+| JP5-6 | GND | GND | GND |
+| JP5-7 | MOSI | MOSI | free |
+| JP5-8 | MISO | MISO | free |
+| JP5-9 | SCK | SCK | free |
+| JP5-10 | GND | GND | GND |
+| JP5-11 | RESET# | — | — |
+| JP5-12 | GND | GND | GND |
+
+**JP4 — GPIO side:**
+
+| JP pin | Signal | ft4222 ISP | lgt4222 |
+|---|---|---|---|
+| JP4-1 | VBUS | — | — |
+| JP4-2 | VCCIN | — | — |
+| JP4-3 | GND | GND | GND |
+| JP4-4 | GPIO0 | free | SWC |
+| JP4-5 | GPIO1 | free | SWD |
+| JP4-6 | GPIO2 | free | RSTN |
+| JP4-7 | GPIO3 | RESET | free |
+| JP4-8 | GND | GND | GND |
+| JP4-9 | SS0O | — | — |
+| JP4-10 | BCD_DET | free | free |
+| JP4-11 | SS | — | — |
+| JP4-12 | GND | GND | GND |
+
+`ft4222` LED pins: `--led g0-g2` (GPIO0–GPIO2); `lgt4222`: `--led g3` (GPIO3). GPIO2 ships as SUSP_OUT and is freed at open. VOUT3V3 delivers ≤ 100 mA in total; `RESET#` (JP5-11) is the chip reset, not the target RESET. SS0O is the hardware chip select (unused); tie SS high in master mode per the datasheet.
+
+**UM232R (24-pin DIP).** J2 fitted = bus powered (default); J1 in position 1-2 = 3.3 V I/O.
+
+| DIP pin | Signal | bitbang ISP | lgt232r |
+|---|---|---|---|
+| 1 | TXD = D0 | SCK | SWC |
+| 2 | DTR# = D4 | free | free |
+| 3 | RTS# = D2 | MISO | free |
+| 4 | VIO | VIO | VIO |
+| 5 | RXD = D1 | MOSI | SWD |
+| 6 | RI# = D7 | free | free |
+| 7 | GND | GND | GND |
+| 8 | DSR# = D5 | free | free |
+| 9 | DCD# = D6 | free | free |
+| 10 | CTS# = D3 | RESET | RSTN |
+| 11 | CB4 | — | — |
+| 12 | CB2 | free | free |
+| 13 | SLD | — | — |
+| 14 | USB | — | — |
+| 15 | VCC | — | — |
+| 16 | PU2 | — | — |
+| 17 | PU1 | — | — |
+| 18 | CB3 | free | free |
+| 19 | 3V3 | 3V3 | 3V3 |
+| 20 | RST# | — | — |
+| 21 | VCC | — | — |
+| 22 | CB1 | free | free |
+| 23 | CB0 | free | free |
+| 24 | GND | GND | GND |
+
+D4–D7 are the `--led d4-d7` pins; CB0–CB3 the `--led c0-c3` pins (reprogram to I/O MODE in FT_Prog first — CB4 has no `--led`; CB0/CB1 ship as TXLED#/RXLED#). The CBUS pins sit on the DIP pins — the UM232R has no on-board LEDs. VIO sets the I/O level (J1 1-2 = 3.3 V) and doubles as the target-VCC tap; `RST#` is the chip reset, not the target RESET; PU1/PU2 are for self-power only; 3V3 sources ≤ 50 mA.
+
+#### Schematic pinouts (pin locations)
+
+The tables above say *which* pin is what; these sketches show *where* it sits. The FTDI side of the wiring is in the C232HD table / header maps above; here is the target side.
+
+**AVR ICSP and Arduino Nano** (`mpsse` / `bitbang` transports):
+
+```
+   AVR 6-pin ISP (2x3, 2.54 mm) -- top view, pin 1 = square pad
+
+        +---------+
+   MISO |  1   2  | VCC
+    SCK |  3   4  | MOSI
+   RST# |  5   6  | GND
+        +---------+
+```
+
+```
+   Arduino Nano (ATmega328P) -- the SCK/MISO/MOSI trio and the on-board ICSP
+
+   digital side          on-board 6-pin ICSP (end opposite USB)
+    D13 = SCK                 +---------+
+    D12 = MISO           MISO |  1   2  | VCC (+5V)
+    D11 = MOSI            SCK |  3   4  | MOSI
+    RST = RESET          RST# |  5   6  | GND
+    5V / GND                  +---------+
+```
+
+**LGT8F328P board** (`lgt` / `lgt232r` / `lgt4222` transports):
+
+```
+   LGT8F328P "Nano-style" (LQFP32 MiniEVB) -- programmed via SWC/SWD, NOT via ISP
+
+   Long sides match the Arduino Nano; SWC + SWD are extra pins,
+   usually a small group near one end (silk varies by vendor):
+
+        +----------------------+
+        | ...   D13   GND  ... |
+        |                      |
+        |     [SWC] [SWD]      |   <- extra pins (sometimes 4-pin with VCC/GND)
+        +----------------------+
+
+   ftdude SWD wiring (lgt / lgt232r / lgt4222):
+      SWC   ->  board SWC
+      SWD   ->  board SWD   (bidirectional)
+      RSTN  ->  board RST
+      VCC   ->  board 5V / VCC     GND  ->  board GND
+```
+
+The exact SWC/SWD location differs between vendors (Nano, UNO, Pro-Mini, Micro form factors) — check the silkscreen before wiring. The UNO-like AZ-Delivery boards sometimes don't break SWC/SWD out at all.
 
 #### SWD pin mapping (LGT8F328P)
 

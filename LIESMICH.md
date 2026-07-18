@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.10-orange)
+![Version](https://img.shields.io/badge/version-1.8.0--alpha.11-orange)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
@@ -197,131 +197,262 @@ Die Rollenzuordnung ist immer gleich: MPSSE nutzt xDBUS0=SCK, xDBUS1=MOSI, xDBUS
 
 #### Modul- und Eval-Board-Header
 
-Vollständige Header-Karten für die vier Boards, die diesem Projekt am häufigsten begegnen — verifiziert gegen die FTDI-Board-Datenblätter (Dokumentnummern in der Quellenzeile unten). Die Zeilen folgen der Pin-Reihenfolge des Steckers; die verwürfelten Läufe — AC1 vor AC0 beim FT2232H, BD1 vor BD0 beim FT4232H — sind so sichtbar statt überraschend.
+Vollständige Header-Karten für die vier Boards, die diesem Projekt am häufigsten begegnen — im selben Spaltenschema wie die C232HD-Tabelle oben: eine Rollenspalte je Transport, verifiziert gegen die FTDI-Board-Datenblätter (Dokumentnummern in der Quellenzeile). Jeder Stecker-Pin ist einzeln unter seiner realen Bezeichnung geführt (CN2-7, CN3-9, JP5-1 …); die Zeilen folgen der Pin-Reihenfolge des Steckers, sodass die verwürfelten Läufe (AC1 vor AC0, BD1 vor BD0) sichtbar sind. »frei« = der Transport könnte den Pin treiben, nutzt ihn aber nicht; »—« = Versorgungs-, Status- oder Fremdkanal-Pin außerhalb der Transport-Reichweite. Alle möglichen Kanäle sind aufgeführt.
 
-**FT2232H-Mini-Modul — CN2 (Kanal A + ACBUS).** Bus-Power braucht zwei Brückensätze: VBUS→VCC (CN3-1 nach CN3-3) und V3V3→VIO (CN2-1/3/5 nach CN2-11, CN2-21, CN3-12 und CN3-22).
+**FT2232H-Mini-Modul.** Zwei MPSSE-Kanäle: Kanal A auf CN2, Kanal B auf CN3 — beide können ISP/SWD. Per Default öffnet ftdude Kanal A; Kanal B wählst du über dessen Geräteindex mit `-P`. Bus-Power braucht zwei Brücken: VBUS→VCC (CN3-1 an CN3-3) und V3V3→VIO (CN2-1/3/5 an CN2-11, CN2-21, CN3-12, CN3-22).
 
-| CN2-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 · 3 · 5 | V3V3 | 3,3-V-Ausgang — für Bus-Power auf die VIO-Pins brücken |
-| 2 · 4 · 6 | GND | Masse |
-| 7 | AD0 | SCK (`mpsse`) · SWC (`lgt`, `lgtfast`) |
-| 8 | RESET# | setzt den FT2232H selbst zurück — **nicht** das Target-RESET |
-| 9 | AD2 | MISO (`mpsse`) · RSTN (`lgt`) · SWD-Sense (`lgtfast`, mit AD1 gebrückt) |
-| 10 | AD1 | MOSI (`mpsse`) · SWD (`lgt`) · SWD-Treiber (`lgtfast`) |
-| 11 · 21 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
-| 12 | AD3 | RESET (`mpsse`) · frei (`lgt`) · RSTN (`lgtfast`) |
-| 13 | AD5 | frei — `--led 5` |
-| 14 | AD4 | frei — `--led 4` |
-| 15 | AD7 | frei — `--led 7` |
-| 16 | AD6 | frei — `--led 6` |
-| 17 | AC1 | frei — `--led ac1` |
-| 18 | AC0 | frei — `--led ac0` |
-| 19 | AC3 | frei — `--led ac3` |
-| 20 | AC2 | frei — `--led ac2` |
-| 22 | AC4 | frei — `--led ac4` |
-| 23 | AC6 | frei — `--led ac6` |
-| 24 | AC5 | frei — `--led ac5` |
-| 25 | SUSPEND# | Statusausgang des Chips — nicht als LED-Pin nutzbar |
-| 26 | AC7 | frei — `--led ac7` |
+**CN2 — Kanal A (ADBUS + ACBUS):**
 
-**FT2232H-Mini-Modul — CN3 (Versorgung, EEPROM, Kanal B):**
+| CN-Pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN2-1 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-2 | GND | GND | GND | GND |
+| CN2-3 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-4 | GND | GND | GND | GND |
+| CN2-5 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-6 | GND | GND | GND | GND |
+| CN2-7 | AD0 | SCK | SWC | SWC |
+| CN2-8 | RESET# | — | — | — |
+| CN2-9 | AD2 | MISO | RSTN | SWD (gebr.) |
+| CN2-10 | AD1 | MOSI | SWD | SWD (gebr.) |
+| CN2-11 | VIO | VIO | VIO | VIO |
+| CN2-12 | AD3 | RESET | frei | RSTN |
+| CN2-13 | AD5 | frei | frei | frei |
+| CN2-14 | AD4 | frei | frei | frei |
+| CN2-15 | AD7 | frei | frei | frei |
+| CN2-16 | AD6 | frei | frei | frei |
+| CN2-17 | AC1 | frei | frei | frei |
+| CN2-18 | AC0 | frei | frei | frei |
+| CN2-19 | AC3 | frei | frei | frei |
+| CN2-20 | AC2 | frei | frei | frei |
+| CN2-21 | VIO | VIO | VIO | VIO |
+| CN2-22 | AC4 | frei | frei | frei |
+| CN2-23 | AC6 | frei | frei | frei |
+| CN2-24 | AC5 | frei | frei | frei |
+| CN2-25 | SUSPEND# | — | — | — |
+| CN2-26 | AC7 | frei | frei | frei |
 
-| CN3-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 | VBUS | USB-5-V-Ausgang — für Bus-Power nach CN3-3 brücken |
-| 2 · 4 | GND | Masse |
-| 3 | VCC | 5-V-Reglereingang (von CN3-1 oder externer Versorgung) |
-| 5 · 6 · 7 | CS · CLK · DATA | Konfigurations-EEPROM — unbeschaltet lassen |
-| 8 | PWREN# | Statusausgang des Chips |
-| 9–17 | BC7…BC0 | Kanal-B-ACBUS, komplett frei: 9=BC7 10=BC6 11=BC5 13=BC4 14=BC3 15=BC2 16=BC1 17=BC0 |
-| 12 · 22 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
-| 18–26 | BD7…BD0 | Kanal-B-ADBUS, komplett frei (z. B. unabhängige LED): 18=BD7 19=BD6 20=BD5 21=BD4 23=BD3 24=BD2 25=BD1 26=BD0 |
+AD4–AD7 sind die `--led 4-7`-Pins, AC0–AC7 die `--led ac0-ac7`-Pins. `RESET#` (CN2-8) setzt den FT2232H selbst zurück — **nicht** das Target-RESET; `SUSPEND#` ist ein Statusausgang.
 
-**FT4232H-Mini-Modul — CN2 (Kanäle A und B).** Gleiche Bus-Power-Brücken wie beim FT2232H-Modul: VBUS→VCC (CN3-1 nach CN3-3), V3V3→VIO (CN2-1/3/5 nach CN2-11, CN2-21, CN3-12 und CN3-22). Der Chip hat keinen ACBUS — `--led ac*` wird beim Öffnen abgewiesen; die LED-Pins sind AD4–AD7.
+**CN3 — Kanal B (BDBUS + BCBUS, Versorgung, EEPROM):**
 
-| CN2-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 · 3 · 5 | V3V3 | 3,3-V-Ausgang — für Bus-Power auf die VIO-Pins brücken |
-| 2 · 4 · 6 | GND | Masse |
-| 7 | AD0 | SCK (`mpsse`/`ft4232`) · SWC (`lgt`, `lgtfast`) |
-| 8 | RESET# | setzt den FT4232H selbst zurück — **nicht** das Target-RESET |
-| 9 | AD2 | MISO (`mpsse`) · RSTN (`lgt`) · SWD-Sense (`lgtfast`, mit AD1 gebrückt) |
-| 10 | AD1 | MOSI (`mpsse`) · SWD (`lgt`) · SWD-Treiber (`lgtfast`) |
-| 11 · 21 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
-| 12 | AD3 | RESET (`mpsse`) · frei (`lgt`) · RSTN (`lgtfast`) |
-| 13 | AD5 | frei — `--led 5` |
-| 14 | AD4 | frei — `--led 4` |
-| 15 | AD7 | frei — `--led 7` |
-| 16 | AD6 | frei — `--led 6` |
-| 17–24 · 26 | BD1…BD7 | Kanal B (MPSSE-fähig), komplett frei: 17=BD1 18=BD0 19=BD3 20=BD2 22=BD4 23=BD6 24=BD5 26=BD7 |
-| 25 | SUSPEND# | Statusausgang des Chips |
+| CN-Pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN3-1 | VBUS | — | — | — |
+| CN3-2 | GND | GND | GND | GND |
+| CN3-3 | VCC | — | — | — |
+| CN3-4 | GND | GND | GND | GND |
+| CN3-5 | CS | — | — | — |
+| CN3-6 | CLK | — | — | — |
+| CN3-7 | DATA | — | — | — |
+| CN3-8 | PWREN# | — | — | — |
+| CN3-9 | BC7 | frei | frei | frei |
+| CN3-10 | BC6 | frei | frei | frei |
+| CN3-11 | BC5 | frei | frei | frei |
+| CN3-12 | VIO | VIO | VIO | VIO |
+| CN3-13 | BC4 | frei | frei | frei |
+| CN3-14 | BC3 | frei | frei | frei |
+| CN3-15 | BC2 | frei | frei | frei |
+| CN3-16 | BC1 | frei | frei | frei |
+| CN3-17 | BC0 | frei | frei | frei |
+| CN3-18 | BD7 | frei | frei | frei |
+| CN3-19 | BD6 | frei | frei | frei |
+| CN3-20 | BD5 | frei | frei | frei |
+| CN3-21 | BD4 | frei | frei | frei |
+| CN3-22 | VIO | VIO | VIO | VIO |
+| CN3-23 | BD3 | RESET | frei | RSTN |
+| CN3-24 | BD2 | MISO | RSTN | SWD (gebr.) |
+| CN3-25 | BD1 | MOSI | SWD | SWD (gebr.) |
+| CN3-26 | BD0 | SCK | SWC | SWC |
 
-**FT4232H-Mini-Modul — CN3 (Versorgung, EEPROM, Kanäle C und D):**
+Die Kanal-B-Rollen gelten, sobald du Kanal B per `-P` öffnest; per Default (Kanal A aktiv) ist ganz CN3 frei — ideal für eine unabhängige LED. BD4–BD7 sind dann die `--led`-Pins des Low-Byte, BC0–BC7 die des High-Byte. CS/CLK/DATA gehören zum Konfigurations-EEPROM (unbeschaltet lassen).
 
-| CN3-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 | VBUS | USB-5-V-Ausgang — für Bus-Power nach CN3-3 brücken |
-| 2 · 4 | GND | Masse |
-| 3 | VCC | 5-V-Reglereingang |
-| 5 · 6 · 7 | CS · CLK · DATA | Konfigurations-EEPROM — unbeschaltet lassen |
-| 8 | PWREN# | Statusausgang des Chips |
-| 9–17 | DD7…DD0 | Kanal D (nur UART/Bitbang), frei: 9=DD7 10=DD6 11=DD5 13=DD4 14=DD3 15=DD2 16=DD1 17=DD0 |
-| 12 · 22 | VIO | VCCIO-Einspeisung (Brücke von V3V3) |
-| 18–26 | CD7…CD0 | Kanal C (nur UART/Bitbang), frei: 18=CD7 19=CD6 20=CD5 21=CD4 23=CD3 24=CD2 25=CD1 26=CD0 |
+**FT4232H-Mini-Modul.** Von den vier Kanälen können nur A und B MPSSE — und beide liegen auf CN2. Kanal A ist Default, Kanal B wählst du per `-P`; pro Lauf ist genau ein Kanal aktiv. Gleiche Bus-Power-Brücken wie beim FT2232H-Modul. Der Chip hat **kein** High-Byte — `--led ac*` wird beim Öffnen abgewiesen; die LED-Pins sind AD4–AD7 (Kanal A) bzw. BD4–BD7 (Kanal B).
 
-**UMFT4222EV — JP5 (SPI-Seite) und JP4 (GPIO-Seite).** Mode 0 für ftdude: JP2 und JP3 jeweils in Stellung 2-3 (DCNF0 = DCNF1 = 0). Bus-Power: JP9 gesteckt (Default); 3,3-V-I/O: JP8 gesteckt (VOUT3V3→VCCIO).
+**CN2 — Kanäle A und B (beide MPSSE-fähig):**
 
-| JP5-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 | VCCIO | I/O-Versorgung — per JP8 aus VOUT3V3 gespeist |
-| 2 | VOUT3V3 | 3,3-V-Ausgang (insgesamt ≤ 100 mA) — Target-VCC, ICSP 2 |
-| 3 · 6 · 10 · 12 | GND | Masse — ICSP 6 |
-| 4 | IO3 | Quad-SPI-Bit 3 — frei |
-| 5 | IO2 | Quad-SPI-Bit 2 — frei |
-| 7 | MOSI | MOSI (`ft4222`) — ICSP 4 |
-| 8 | MISO | MISO (`ft4222`) — ICSP 1 |
-| 9 | SCK | SCK (`ft4222`) — ICSP 3 |
-| 11 | RESET# | setzt den FT4222H selbst zurück — **nicht** das Target-RESET |
+| CN-Pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN2-1 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-2 | GND | GND | GND | GND |
+| CN2-3 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-4 | GND | GND | GND | GND |
+| CN2-5 | V3V3 | 3V3 | 3V3 | 3V3 |
+| CN2-6 | GND | GND | GND | GND |
+| CN2-7 | AD0 (Kanal A) | SCK | SWC | SWC |
+| CN2-8 | RESET# | — | — | — |
+| CN2-9 | AD2 (Kanal A) | MISO | RSTN | SWD (gebr.) |
+| CN2-10 | AD1 (Kanal A) | MOSI | SWD | SWD (gebr.) |
+| CN2-11 | VIO | VIO | VIO | VIO |
+| CN2-12 | AD3 (Kanal A) | RESET | frei | RSTN |
+| CN2-13 | AD5 (Kanal A) | frei | frei | frei |
+| CN2-14 | AD4 (Kanal A) | frei | frei | frei |
+| CN2-15 | AD7 (Kanal A) | frei | frei | frei |
+| CN2-16 | AD6 (Kanal A) | frei | frei | frei |
+| CN2-17 | BD1 (Kanal B) | MOSI | SWD | SWD (gebr.) |
+| CN2-18 | BD0 (Kanal B) | SCK | SWC | SWC |
+| CN2-19 | BD3 (Kanal B) | RESET | frei | RSTN |
+| CN2-20 | BD2 (Kanal B) | MISO | RSTN | SWD (gebr.) |
+| CN2-21 | VIO | VIO | VIO | VIO |
+| CN2-22 | BD4 (Kanal B) | frei | frei | frei |
+| CN2-23 | BD6 (Kanal B) | frei | frei | frei |
+| CN2-24 | BD5 (Kanal B) | frei | frei | frei |
+| CN2-25 | SUSPEND# | — | — | — |
+| CN2-26 | BD7 (Kanal B) | frei | frei | frei |
 
-| JP4-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 | VBUS | USB-5-V-Ausgang |
-| 2 | VCCIN | Chip-Versorgung — per JP9 aus VBUS (Default) |
-| 3 · 8 · 12 | GND | Masse |
-| 4 | GPIO0 | SWC (`lgt4222`) · `--led g0` (`ft4222`) |
-| 5 | GPIO1 | SWD (`lgt4222`) · `--led g1` (`ft4222`) |
-| 6 | GPIO2 | RSTN (`lgt4222`) · `--led g2` (`ft4222`) — ab Werk SUSP_OUT, wird beim Öffnen freigegeben |
-| 7 | GPIO3 | Target-RESET (`ft4222`, ICSP 5) · `--led g3` (`lgt4222`) |
-| 9 | SS0O | Hardware-Chipselect — von ftdude ungenutzt |
-| 10 | BCD_DET | Ladeport-Erkennung — frei |
-| 11 | SS | Slave-Select-Eingang — im Master-Betrieb laut Datenblatt auf High legen |
+Die `mpsse`-Spalte gilt auch für `ft4232`. `RESET#` (CN2-8) ist der Chip-Reset, nicht das Target-RESET.
 
-**UM232R (24-Pin-DIP).** J2 gesteckt = Bus-Power (Default); J1 in Stellung 1-2 = 3,3-V-I/O. Die CBUS-Pins liegen auf den DIP-Pins — Onboard-LEDs hat das UM232R keine.
+**CN3 — Kanäle C und D (nur UART/Bitbang):**
 
-| DIP-Pin | Signal | Nutzung durch ftdude |
-|---|---|---|
-| 1 | TXD = D0 | SCK (`bitbang`) · SWC (`lgt232r`) — ICSP 3 |
-| 2 | DTR# = D4 | frei — `--led d4` |
-| 3 | RTS# = D2 | MISO (`bitbang`) — ICSP 1 |
-| 4 | VIO | I/O-Pegel; J1 1-2 = 3,3 V — Target-VCC-Abgriff, ICSP 2 |
-| 5 | RXD = D1 | MOSI (`bitbang`) · SWD (`lgt232r`) — ICSP 4 |
-| 6 | RI# = D7 | frei — `--led d7` |
-| 7 · 24 | GND | Masse — ICSP 6 |
-| 8 | DSR# = D5 | frei — `--led d5` |
-| 9 | DCD# = D6 | frei — `--led d6` |
-| 10 | CTS# = D3 | RESET (`bitbang`) · RSTN (`lgt232r`) — ICSP 5 |
-| 11 | CB4 | CBUS4 — kein `--led` (nur c0–c3) |
-| 12 | CB2 | `--led c2` (vorher per FT_Prog auf I/O MODE stellen) |
-| 13 | SLD | USB-Schirm |
-| 14 | USB | USB-5-V-Ausgang |
-| 15 · 21 | VCC | Versorgungsschiene des Moduls |
-| 16 · 17 | PU2 · PU1 | nur für Self-Power-Beschaltung |
-| 18 | CB3 | `--led c3` (vorher per FT_Prog auf I/O MODE stellen) |
-| 19 | 3V3 | 3,3-V-Ausgang (≤ 50 mA) |
-| 20 | RST# | setzt den FT232R selbst zurück — **nicht** das Target-RESET |
-| 22 | CB1 | `--led c1` — ab Werk RXLED# |
-| 23 | CB0 | `--led c0` — ab Werk TXLED# |
+| CN-Pin | Signal | mpsse ISP | lgt | lgtfast |
+|---|---|---|---|---|
+| CN3-1 | VBUS | — | — | — |
+| CN3-2 | GND | GND | GND | GND |
+| CN3-3 | VCC | — | — | — |
+| CN3-4 | GND | GND | GND | GND |
+| CN3-5 | CS | — | — | — |
+| CN3-6 | CLK | — | — | — |
+| CN3-7 | DATA | — | — | — |
+| CN3-8 | PWREN# | — | — | — |
+| CN3-9 | DD7 | — | — | — |
+| CN3-10 | DD6 | — | — | — |
+| CN3-11 | DD5 | — | — | — |
+| CN3-12 | VIO | VIO | VIO | VIO |
+| CN3-13 | DD4 | — | — | — |
+| CN3-14 | DD3 | — | — | — |
+| CN3-15 | DD2 | — | — | — |
+| CN3-16 | DD1 | — | — | — |
+| CN3-17 | DD0 | — | — | — |
+| CN3-18 | CD7 | — | — | — |
+| CN3-19 | CD6 | — | — | — |
+| CN3-20 | CD5 | — | — | — |
+| CN3-21 | CD4 | — | — | — |
+| CN3-22 | VIO | VIO | VIO | VIO |
+| CN3-23 | CD3 | — | — | — |
+| CN3-24 | CD2 | — | — | — |
+| CN3-25 | CD1 | — | — | — |
+| CN3-26 | CD0 | — | — | — |
+
+Kanäle C und D können kein MPSSE — für ftdudes Transporte also außer Reichweite (»—«). Als GPIO für andere Tools sind sie natürlich nutzbar.
+
+**UMFT4222EV.** Mode 0 für ftdude: JP2 und JP3 je in Stellung 2-3 (DCNF0 = DCNF1 = 0). Bus-Power: JP9 gesteckt (Default); 3,3-V-I/O: JP8 gesteckt (VOUT3V3→VCCIO).
+
+**JP5 — SPI-Seite:**
+
+| JP-Pin | Signal | ft4222 ISP | lgt4222 |
+|---|---|---|---|
+| JP5-1 | VCCIO | VCCIO | VCCIO |
+| JP5-2 | VOUT3V3 | VCC | VCC |
+| JP5-3 | GND | GND | GND |
+| JP5-4 | IO3 | frei | frei |
+| JP5-5 | IO2 | frei | frei |
+| JP5-6 | GND | GND | GND |
+| JP5-7 | MOSI | MOSI | frei |
+| JP5-8 | MISO | MISO | frei |
+| JP5-9 | SCK | SCK | frei |
+| JP5-10 | GND | GND | GND |
+| JP5-11 | RESET# | — | — |
+| JP5-12 | GND | GND | GND |
+
+**JP4 — GPIO-Seite:**
+
+| JP-Pin | Signal | ft4222 ISP | lgt4222 |
+|---|---|---|---|
+| JP4-1 | VBUS | — | — |
+| JP4-2 | VCCIN | — | — |
+| JP4-3 | GND | GND | GND |
+| JP4-4 | GPIO0 | frei | SWC |
+| JP4-5 | GPIO1 | frei | SWD |
+| JP4-6 | GPIO2 | frei | RSTN |
+| JP4-7 | GPIO3 | RESET | frei |
+| JP4-8 | GND | GND | GND |
+| JP4-9 | SS0O | — | — |
+| JP4-10 | BCD_DET | frei | frei |
+| JP4-11 | SS | — | — |
+| JP4-12 | GND | GND | GND |
+
+`ft4222`-LED-Pins: `--led g0-g2` (GPIO0–GPIO2); `lgt4222`: `--led g3` (GPIO3). GPIO2 ist ab Werk SUSP_OUT und wird beim Öffnen freigegeben. VOUT3V3 liefert insgesamt ≤ 100 mA; `RESET#` (JP5-11) ist der Chip-Reset, nicht das Target-RESET. SS0O ist der Hardware-Chipselect (ungenutzt); SS im Master-Betrieb laut Datenblatt auf High legen.
+
+**UM232R (24-Pin-DIP).** J2 gesteckt = Bus-Power (Default); J1 in Stellung 1-2 = 3,3-V-I/O.
+
+| DIP-Pin | Signal | bitbang ISP | lgt232r |
+|---|---|---|---|
+| 1 | TXD = D0 | SCK | SWC |
+| 2 | DTR# = D4 | frei | frei |
+| 3 | RTS# = D2 | MISO | frei |
+| 4 | VIO | VIO | VIO |
+| 5 | RXD = D1 | MOSI | SWD |
+| 6 | RI# = D7 | frei | frei |
+| 7 | GND | GND | GND |
+| 8 | DSR# = D5 | frei | frei |
+| 9 | DCD# = D6 | frei | frei |
+| 10 | CTS# = D3 | RESET | RSTN |
+| 11 | CB4 | — | — |
+| 12 | CB2 | frei | frei |
+| 13 | SLD | — | — |
+| 14 | USB | — | — |
+| 15 | VCC | — | — |
+| 16 | PU2 | — | — |
+| 17 | PU1 | — | — |
+| 18 | CB3 | frei | frei |
+| 19 | 3V3 | 3V3 | 3V3 |
+| 20 | RST# | — | — |
+| 21 | VCC | — | — |
+| 22 | CB1 | frei | frei |
+| 23 | CB0 | frei | frei |
+| 24 | GND | GND | GND |
+
+D4–D7 sind die `--led d4-d7`-Pins; CB0–CB3 die `--led c0-c3`-Pins (vorher per FT_Prog auf I/O MODE stellen — CB4 hat kein `--led`; CB0/CB1 sind ab Werk TXLED#/RXLED#). Die CBUS-Pins liegen auf den DIP-Pins — Onboard-LEDs hat das UM232R keine. VIO setzt den I/O-Pegel (J1 1-2 = 3,3 V) und dient zugleich als Target-VCC-Abgriff; `RST#` ist der Chip-Reset, nicht das Target-RESET; PU1/PU2 nur für Self-Power; 3V3 liefert ≤ 50 mA.
+
+#### Schematische Pinouts (Pin-Lage)
+
+Die Tabellen oben sagen *welcher* Pin was ist; diese Skizzen zeigen, *wo* er sitzt. Die FTDI-Seite der Verdrahtung steht in der C232HD-Tabelle bzw. den Header-Karten oben, hier die Target-Seite.
+
+**AVR-ICSP und Arduino Nano** (Transporte `mpsse` / `bitbang`):
+
+```
+   AVR 6-pin ISP (2x3, 2.54 mm) -- Draufsicht, Pin 1 = quadratisches Pad
+
+        +---------+
+   MISO |  1   2  | VCC
+    SCK |  3   4  | MOSI
+   RST# |  5   6  | GND
+        +---------+
+```
+
+```
+   Arduino Nano (ATmega328P) -- SCK/MISO/MOSI und der Onboard-ICSP
+
+   Digital-Seite          Onboard-6-Pin-ICSP (Ende gegenueber USB)
+    D13 = SCK                 +---------+
+    D12 = MISO           MISO |  1   2  | VCC (+5V)
+    D11 = MOSI            SCK |  3   4  | MOSI
+    RST = RESET          RST# |  5   6  | GND
+    5V / GND                  +---------+
+```
+
+**LGT8F328P-Board** (Transporte `lgt` / `lgt232r` / `lgt4222`):
+
+```
+   LGT8F328P "Nano-style" (LQFP32 MiniEVB) -- Programmierung ueber SWC/SWD, NICHT ueber ISP
+
+   Lange Seiten wie beim Arduino Nano; SWC + SWD sind Zusatz-
+   Pins, meist als kleine Gruppe an einem Ende (Silk variiert je Hersteller):
+
+        +----------------------+
+        | ...   D13   GND  ... |
+        |                      |
+        |     [SWC] [SWD]      |   <- Zusatz-Pins (teils 4-polig mit VCC/GND)
+        +----------------------+
+
+   ftdude-SWD-Verdrahtung (lgt / lgt232r / lgt4222):
+      SWC   ->  Board-SWC
+      SWD   ->  Board-SWD   (bidirektional)
+      RSTN  ->  Board-RST
+      VCC   ->  Board-5V / VCC     GND  ->  Board-GND
+```
+
+Die genaue Lage von SWC/SWD unterscheidet sich zwischen Herstellern (Nano-, UNO-, Pro-Mini-, Micro-Zuschnitt) — vor dem Anklemmen den Aufdruck prüfen. Die UNO-artigen AZ-Delivery-Boards führen SWC/SWD teils gar nicht heraus.
 
 #### SWD-Pinbelegung (LGT8F328P)
 

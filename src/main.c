@@ -18,7 +18,7 @@ int ftdude_json = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.10"
+#define FTDUDE_VERSION "1.8.0-alpha.11"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);

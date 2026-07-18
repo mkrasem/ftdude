@@ -6,6 +6,26 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.11 — 2026-07-19 (docs only, pre-release)
+
+Reformat of the alpha.10 header maps into the C232HD column scheme, plus
+schematic pin-location sketches. No code change beyond the version string.
+
+- **Header tables reshaped** to match the "Full C232HD wire ↔ ADBUS reference"
+  style: one role column per transport (`mpsse`/`lgt`/`lgtfast`,
+  `ft4222`/`lgt4222`, `bitbang`/`lgt232r`), with `free`/`—` cells. Every
+  connector pin now appears individually under its **real** designation
+  (`CN2-7`, `CN3-9`, `JP5-1`, DIP pins), rows in connector order so the
+  scrambled AC/BD runs stay visible.
+- **All possible channels documented:** FT2232H channel B (CN3) and FT4232H
+  channels A+B (both on CN2) shown with their MPSSE-ISP roles, selected via
+  `-P <index>`; FT4232H channels C+D (CN3) marked out-of-reach (UART/bit-bang
+  only, no MPSSE).
+- **New sketches "Schematic pinouts":** ASCII pin-location diagrams for the
+  6-pin AVR ICSP header, the Arduino Nano (SCK/MISO/MOSI + on-board ICSP) and
+  an LGT8F328P Nano-style board (SWC/SWD programming, with a vendor-silk
+  caveat).
+
 ## 1.8.0-alpha.10 — 2026-07-19 (docs only, pre-release)
 
 Complete header maps for the common eval boards — no code changes beyond the
