@@ -13,9 +13,7 @@
  * Heartbeat-Teiler je Bus: LOW reitet gratis in ohnehin gesendeten
  * Kommandos mit -> Teiler 1. Ein HIGH-Wechsel kostet ein eigenes
  * 0x82-Kommando (3 B im Strom) -> Teiler 8. Ein GPIO-Wechsel kostet
- * einen eigenen USB-Transfer (~ms) -> Teiler 32. Ein CBUS-Wechsel kostet
- * ein eigenes FT_SetBitMode und faellt mitten in stark gepufferte
- * Wellenformen (bitbang_swd emittiert je Halbbit) -> Teiler 1024; die
+ * einen eigenen USB-Transfer (~ms) -> Teiler 32; die
  * Anzeige tragen dort die Phasen-Muster (ein Ereignis je Page). */
 #include "common/led.h"
 #include <stdio.h>
@@ -41,18 +39,24 @@ int led_parse(const char* spec) {
     else if(b0 == 'a' && b1 == 'c') { bus = LED_BUS_HIGH; lo = 0; hi = 7; s += 2; }
     else if(b0 == 'd')              { bus = LED_BUS_LOW;  lo = 4; hi = 7; s += 1; }
     else if(b0 == 'g')              { bus = LED_BUS_GPIO; lo = 0; hi = 3; s += 1; }
-    else if(b0 == 'c')              { bus = LED_BUS_CBUS; lo = 0; hi = 3; s += 1; }   /* FT232R, experimentell */
+    else if(b0 == 'c') {            /* FT232R-CBUS in alpha.12 entfernt */
+        fprintf(stderr,
+            "ftdude: --led c0-c3 (FT232R CBUS) was removed in 1.8.0-alpha.12:\n"
+            "        CBUS bit-bang (0x20) and sync-bitbang ISP (0x04) are mutually\n"
+            "        exclusive on the FT232R -- the mode switch drops the programming\n"
+            "        session. Use d4-d7 (a free pin in the sync-bitbang byte) instead.\n");
+        return -1;
+    }
     else if(b0 >= '0' && b0 <= '9') { bus = LED_BUS_LOW;  lo = 4; hi = 7; }   /* nackte Zahl = ADBUS (kompatibel zu alpha.1) */
     else goto bad;
     if(s[0] < '0' || s[0] > '9' || s[1]) goto bad;        /* genau eine Ziffer */
     if(s[0] - '0' < lo || s[0] - '0' > hi) goto bad;
     g_bus = bus; g_pin = s[0] - '0'; g_mask = (unsigned char)(1u << g_pin);
     g_on = 0; g_ph = LED_PH_IDLE; g_ticks = g_pulses = 0;
-    g_div = (bus == LED_BUS_HIGH) ? 8u : (bus == LED_BUS_GPIO) ? 32u
-          : (bus == LED_BUS_CBUS) ? 1024u : 1u;
+    g_div = (bus == LED_BUS_HIGH) ? 8u : (bus == LED_BUS_GPIO) ? 32u : 1u;
     return 0;
 bad:
-    fprintf(stderr, "ftdude: --led: invalid pin '%s' (use 4-7 / ad4-ad7 / d4-d7, ac0-ac7, g0-g3, c0-c3)\n",
+    fprintf(stderr, "ftdude: --led: invalid pin '%s' (use 4-7 / ad4-ad7 / d4-d7, ac0-ac7, g0-g3)\n",
             spec ? spec : "");
     return -1;
 }
@@ -68,11 +72,6 @@ unsigned char led_dir_mask(void)    { return dmsk(LED_BUS_LOW); }
 unsigned char led_val_mask(void)    { return vmsk(LED_BUS_LOW); }
 unsigned char led_hi_dir_mask(void) { return dmsk(LED_BUS_HIGH); }
 unsigned char led_hi_val_mask(void) { return vmsk(LED_BUS_HIGH); }
-unsigned char led_cbus_mask(void) {
-    if(g_bus != LED_BUS_CBUS) return 0;
-    return (unsigned char)((unsigned)(g_mask << 4) | (g_on ? g_mask : 0u));
-}
-
 void led_set_apply(void (*fn)(void*), void* ctx) {
     g_apply = fn; g_actx = ctx;
     apply();                            /* Anfangszustand auf die Hardware */

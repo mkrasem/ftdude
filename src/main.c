@@ -18,7 +18,7 @@ int ftdude_json = 0;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define FTDUDE_VERSION "1.8.0-alpha.11"
+#define FTDUDE_VERSION "1.8.0-alpha.12"
 
 void mpsse_spi_bind(SpiXport*);
 void bitbang_spi_bind(SpiXport*);
@@ -88,8 +88,8 @@ static void usage(void) {
            "  -q                   quiet -- suppress progress/status (errors still shown)\n"
            "  -B <clock>           ISP bit clock, e.g. 125kHz / 1MHz (alias for --sck)\n"
            "  --led <pin>          status LED on a free pin: 4-7/ad4-ad7 (MPSSE ADBUS), ac0-ac7 (MPSSE ACBUS,\n"
-           "                       H-series high byte), d4-d7 (FT232R bitbang), g0-g3 (FT4222 GPIO),\n"
-           "                       c0-c3 (FT232R CBUS, experimental -- FT_Prog: pin to I/O MODE); phase patterns, see README\n"
+           "                       H-series high byte), d4-d7 (FT232R bitbang), g0-g3 (FT4222 GPIO);\n"
+           "                       phase patterns, see README\n"
            "  --json               machine-readable NDJSON results on stdout (human log stays on stderr)\n"
            "  -p ?  /  -c ?        list all parts / all programmers\n"
            "  -v, --verbose        protocol debug; -vv or --trace: raw transport byte trace\n"

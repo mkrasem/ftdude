@@ -6,6 +6,27 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0-alpha.12 — 2026-07-19 (removal, pre-release)
+
+Bench verdict on the experimental FT232R CBUS LED: removed.
+
+- **`--led c0-c3` (FT232R CBUS) removed.** On the FT232R, CBUS bit-bang
+  (`FT_SetBitMode` 0x20) is mutually exclusive with the sync-bitbang mode
+  (0x04) that carries ISP — switching to CBUS to drive the on-board LED drops
+  the sync-bitbang engine (and RESET with it), so programming enter/verify
+  fails at the first LED write (all-zero reads, no 0x53 echo). Confirmed on
+  hardware; an FT232R architecture limit, not a tuning issue.
+- Passing `--led c0-c3` now prints a one-line pointer to use `d4-d7` instead.
+- Removed the CBUS code path: `bitbang`/`lgt232r` apply branch, `LED_BUS_CBUS`,
+  `led_cbus_mask()`, the `FT_BITMODE_CBUS_BITBANG` compat shim, and the now
+  unused `ftdi_compat.h` include in both bitbang backends. Default build stays
+  byte-identical when `--led` is absent.
+- Docs (README.md/LIESMICH.md): CBUS section rewritten as a transparent
+  "removed" note; per-interface table, `--led` summary, UM232R header table
+  and roadmap updated; the "(experimental)" tag dropped from the status-LED
+  heading. The solderless on-board-LED option remains only on FT2232H/breakout
+  boards (LED on an ACBUS or second-channel pin, in-band via MPSSE).
+
 ## 1.8.0-alpha.11 — 2026-07-19 (docs only, pre-release)
 
 Reformat of the alpha.10 header maps into the C232HD column scheme, plus

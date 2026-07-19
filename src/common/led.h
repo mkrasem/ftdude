@@ -6,8 +6,12 @@
  *                  (D4..D7) und FT4222-GPIO (G0..G3)
  *   1.8.0-alpha.8  Phasen-Muster (Erase/Write/Verify/Read) ueber den
  *                  set_led-Hook der Flash-Schicht (siehe flash.h)
- *   1.8.0-alpha.9  FT232R-CBUS (C0..C3) via CBUS-Bitbang -- EXPERIMENTELL,
- *                  Koexistenz mit Sync-Bitbang ist bank-offen (s. led.c)
+ *   1.8.0-alpha.9  FT232R-CBUS (C0..C3) via CBUS-Bitbang -- EXPERIMENTELL
+ *                  (in alpha.12 wieder entfernt, s. u.)
+ *   1.8.0-alpha.12 FT232R-CBUS (C0..C3) entfernt: CBUS-Bitbang (0x20) und
+ *                  Sync-Bitbang (0x04) schlieszen sich am FT232R gegenseitig
+ *                  aus -- der Moduswechsel kappt die ISP-Session (Bank-
+ *                  Ergebnis). Fuer eine Status-LED d4-d7 nutzen.
  *
  * Mechanik: Zwei Wege bringen den Pegel auf den Pin.
  *   1. Ride-along: Die Backends ODERn led_*_mask() in jedes ohnehin
@@ -29,8 +33,8 @@
 /* Bus, auf dem die LED haengt. LOW deckt das MPSSE-Low-Byte (ADBUS) UND
  * das FT232R-Sync-Bitbang-Byte ab (gleiches Konzept: Bit 4..7 des
  * niederwertigen Ports). */
-typedef enum { LED_BUS_NONE = 0, LED_BUS_LOW, LED_BUS_HIGH, LED_BUS_GPIO,
-               LED_BUS_CBUS } LedBus;
+typedef enum { LED_BUS_NONE = 0, LED_BUS_LOW, LED_BUS_HIGH,
+               LED_BUS_GPIO } LedBus;
 
 /* Muster-Phasen; Werte identisch zu FLASH_PH_* (flash.h). */
 typedef enum { LED_PH_IDLE = 0, LED_PH_ERASE, LED_PH_WRITE, LED_PH_VERIFY,
@@ -38,8 +42,7 @@ typedef enum { LED_PH_IDLE = 0, LED_PH_ERASE, LED_PH_WRITE, LED_PH_VERIFY,
 
 /* CLI-Spezifikation parsen: "4".."7" / "ad4".."ad7" / "d4".."d7" (Low-Byte
  * bzw. FT232R-Bitbang), "ac0".."ac7" (MPSSE-High-Byte), "g0".."g3"
- * (FT4222-GPIO), "c0".."c3" (FT232R-CBUS, experimentell).
- * 0 = ok, -1 = ungueltig (Meldung auf stderr). */
+ * (FT4222-GPIO). 0 = ok, -1 = ungueltig (Meldung auf stderr). */
 int    led_parse(const char* spec);
 LedBus led_bus(void);
 int    led_pin(void);       /* Pin-Nummer im jeweiligen Bus; -1 wenn aus */
@@ -52,12 +55,6 @@ unsigned char led_dir_mask(void);      /* LOW  (MPSSE 0x80 / Bitbang)   */
 unsigned char led_val_mask(void);
 unsigned char led_hi_dir_mask(void);   /* HIGH (MPSSE 0x82, nur ACBUS)  */
 unsigned char led_hi_val_mask(void);
-
-/* CBUS-Maskenbyte (FT232R, experimentell): oberes Nibble = Richtung (Pin
- * als Ausgang), unteres Nibble = Pegel -- direkt verwendbar fuer
- * FT_SetBitMode(.., FT_BITMODE_CBUS_BITBANG). 0, wenn die LED nicht auf
- * dem CBUS liegt. */
-unsigned char led_cbus_mask(void);
 
 /* Apply-Callback registrieren (vom aktiven Backend bei open()). Bei
  * konfigurierter LED wird er sofort einmal gerufen (Anfangszustand auf

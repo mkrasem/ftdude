@@ -64,7 +64,7 @@ int ftdi_led_check_mpsse(int idx) {
     if(!led_enabled()) return 0;
     if(led_bus() == LED_BUS_LOW) return 0;
     if(led_bus() != LED_BUS_HIGH) {
-        fprintf(stderr, "ftdude: --led: g*/c* pins are not reachable via MPSSE -- use 4-7/ad4-ad7 (ADBUS) or ac0-ac7 (ACBUS)\n");
+        fprintf(stderr, "ftdude: --led: g* pins are not reachable via MPSSE -- use 4-7/ad4-ad7 (ADBUS) or ac0-ac7 (ACBUS)\n");
         return -1;
     }
     if(FT_GetDeviceInfoDetail((DWORD)idx, &fl, &ty, &id, &lo, ser, desc, &hh) != FT_OK)

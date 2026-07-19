@@ -41,11 +41,6 @@
 #define FT_DEVICE_4232HA 24
 #endif
 
-/* CBUS-Bitbang-Modus (FT232R/FT-X; auf dem FT232H nur AC5/6/8/9) -- in
- * aelteren ftd2xx.h-Staenden nicht definiert. */
-#ifndef FT_BITMODE_CBUS_BITBANG
-#define FT_BITMODE_CBUS_BITBANG 0x20
-#endif
 
 /* 1 wenn der Typ ein MPSSE-High-Byte (ACBUS, Kommando 0x82) besitzt.
  * FT4232H/HA/HP haben je Kanal NUR das Low-Byte. */

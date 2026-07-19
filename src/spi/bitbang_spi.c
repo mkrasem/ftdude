@@ -17,7 +17,6 @@
 #include <stdlib.h>
 #include "common/util.h"
 #include "common/led.h"
-#include "ftdi/ftdi_compat.h"   /* FT_BITMODE_CBUS_BITBANG-Fallback */
 
 #define SCKb 0x01   /* D0 = TXD  (UM232R Pin 1)  */
 #define MOSI 0x02   /* D1 = RXD  (UM232R Pin 5)  */
@@ -57,16 +56,6 @@ static uint8_t sb_miso(int k) {
  * Byte mit, ohne eigenen USB-Transfer. */
 static void bb_led_apply(void* c) {
     B* p = c;
-    if(led_bus() == LED_BUS_CBUS) {
-        /* EXPERIMENTELL: CBUS-Bitbang (0x20) neben dem laufenden Sync-
-         * Bitbang. FTDI sagt die Koexistenz nur fuer den UART zu; faellt
-         * der Hauptmodus, schlaegt der naechste Batch-Read sofort fehl
-         * (lauter Fehler, kein stilles Weiterlaufen). Plan B, falls die
-         * Bank Nein sagt: nach jedem CBUS-Write den Sync-Bitbang-Modus
-         * neu setzen. Pin vorher in FT_Prog auf I/O MODE stellen. */
-        if(p->h) FT_SetBitMode(p->h, led_cbus_mask(), FT_BITMODE_CBUS_BITBANG);
-        return;
-    }
     p->base = (unsigned char)((p->base & (unsigned char)~led_dir_mask()) | led_val_mask());
 }
 static void bb_reset(SpiXport* x, int high) {
@@ -121,8 +110,8 @@ static int bb_calibrate(SpiXport* x) {
 static int bb_open(SpiXport* x, const char* sel, int sck_hz) {
     (void)x; int idx = sel && *sel ? atoi(sel) : 0;
     int khz = sck_hz > 0 ? sck_hz / 1000 : 125;
-    if(led_enabled() && led_bus() != LED_BUS_LOW && led_bus() != LED_BUS_CBUS) {
-        fprintf(stderr, "ftdude: --led: on FT232R use d4-d7 (sync-bitbang byte) or c0-c3 (CBUS, experimental)\n"); return -1;
+    if(led_enabled() && led_bus() != LED_BUS_LOW) {
+        fprintf(stderr, "ftdude: --led: on FT232R use d4-d7 (a free pin in the sync-bitbang byte)\n"); return -1;
     }
     ULONG baud = (ULONG)(khz * 1000);               /* Pin-Rate = 16*baud, SCK = pinrate/2 = 8*baud... */
     if(FT_Open(idx, &b.h) != FT_OK) { fprintf(stderr, "ftdude: FT_Open(%d) failed\n", idx); return -1; }
