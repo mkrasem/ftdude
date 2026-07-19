@@ -21,6 +21,13 @@ compile_commands.json
 *.lib
 *.dll
 *.exp
+*.so
+*.so.*
+
+# FTDI-Vendor-SDKs -- lokal daneben ablegen, NICHT committen (proprietaere
+# Binaries; die Stub-Header in check/ sind davon nicht betroffen)
+/ftd2xx/
+/ft4222/
 
 # IDE / Editor
 .vs/
