@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.12-orange)
+![Version](https://img.shields.io/badge/version-1.8.0-orange)
 ![Lizenz](https://img.shields.io/badge/Lizenz-MIT-blue)
 
 [Über](#über-das-projekt) · [Erste Schritte](#erste-schritte) · [Verwendung](#verwendung) · [English](README.md)
@@ -156,7 +156,7 @@ Die H-Serie führt ACBUS über *Set Data Bits High Byte* (0x82) heraus; **FT4232
 
 **Phasen-Muster** (seit 1.8.0-alpha.8): Während Flash-/EEPROM-Operationen zeigt die LED die Phase über den `set_led`-Hook der Flash-Schicht an — Dauerlicht beim Löschen, ein Umschalten je Page beim Schreiben, halbe Rate beim Verifizieren, viertel Rate beim Lesen. Ein erfolgreicher Lauf endet mit dunkler LED; ein Verify-Fehler rastet sie bis zum Ende des Laufs ein. Außerhalb dieser Operationen (z. B. `--id`) bleibt der Aktivitäts-Heartbeat aus alpha.1, dezimiert auf Bussen, wo ein Umschalten ein eigenes Kommando kostet (ACBUS 1/8, FT4222-GPIO 1/32). Löschen, Schreiben und Verifizieren sind damit auf der Werkbank auf einen Blick unterscheidbar.
 
-**CBUS am FT232R — in 1.8.0-alpha.12 entfernt.** alpha.9 bot `--led c0-c3`, um die Onboard-TX/RX-LEDs des FT232R (an CBUS0/CBUS1) per CBUS-Bitbang (`FT_SetBitMode`, Modus 0x20) ohne Löten anzusteuern. Der Banktest hat es kassiert: Der FT232R hält immer nur einen Bitmode, und CBUS-Bitbang (0x20) schließt sich mit dem Sync-Bitbang-Modus (0x04) aus, der das ISP trägt. Der Wechsel auf CBUS zum LED-Update kappt die Sync-Bitbang-Engine — und RESET gleich mit —, sodass Programming-Enter/Verify beim ersten LED-Write scheitert (lauter Null-Reads, kein 0x53-Echo). Das ist eine FT232R-Architekturgrenze, kein Tuning-Problem; daher wurde die Pin-Angabe entfernt, und `--led c0-c3` verweist beim Aufruf jetzt in einer Zeile auf diese Notiz. Nutze stattdessen `d4-d7` (freier Pin im Sync-Bitbang-Byte, in-band getrieben — dieser Weg ist bankgetestet). Eine lötfreie Onboard-LED gibt es nur auf den FT2232H-/Breakout-Boards, wo die LED an einem ACBUS- oder Zweitkanal-Pin sitzt, der über MPSSE in-band erreichbar ist.
+**CBUS am FT232R — in 1.8.0-alpha.12 entfernt.** alpha.9 bot `--led c0-c3`, um die Onboard-TX/RX-LEDs des FT232R (an CBUS0/CBUS1) per CBUS-Bitbang (`FT_SetBitMode`, Modus 0x20) ohne Löten anzusteuern. Der Praxistest hat es kassiert: Der FT232R hält immer nur einen Bit-Modus, und CBUS-Bitbang (0x20) schließt sich mit dem Sync-Bitbang-Modus (0x04) aus, der das ISP trägt. Der Wechsel auf CBUS zum LED-Update kappt die Sync-Bitbang-Engine — und RESET gleich mit —, sodass Programming-Enter/Verify beim ersten LED-Write scheitert (lauter Null-Reads, kein 0x53-Echo). Das ist eine FT232R-Architekturgrenze, kein Tuning-Problem; daher wurde die Pin-Angabe entfernt, und `--led c0-c3` verweist beim Aufruf jetzt in einer Zeile auf diese Notiz. Nutze stattdessen `d4-d7` (freier Pin im Sync-Bitbang-Byte, im selben Datenstrom mitgetrieben — dieser Weg ist praxiserprobt). Eine lötfreie Onboard-LED gibt es nur auf den FT2232H-/Breakout-Boards, wo die LED an einem ACBUS- oder Zweitkanal-Pin sitzt, der über MPSSE im selben Datenstrom erreichbar ist.
 
 #### Andere Transporte
 
@@ -437,7 +437,7 @@ Die Tabellen oben sagen *welcher* Pin was ist; diese Skizzen zeigen, *wo* er sit
    LGT8F328P "Nano-style" (LQFP32 MiniEVB) -- Programmierung ueber SWC/SWD, NICHT ueber ISP
 
    Lange Seiten wie beim Arduino Nano; SWC + SWD sind Zusatz-
-   Pins, meist als kleine Gruppe an einem Ende (Silk variiert je Hersteller):
+   Pins, meist als kleine Gruppe an einem Ende (der Aufdruck variiert je Hersteller):
 
         +----------------------+
         | ...   D13   GND  ... |
@@ -475,35 +475,141 @@ Die Pin-Bit-Zuordnungen stehen jeweils am Kopf der Transport-Quelldatei und lass
 
 ### Beispiele
 
+Alle Beispiele nutzen `-p m328p` (ATmega328P) — setze dein Teil ein (`ftdude -p ?` listet ~199). `-c` ist optional, wenn genau ein FTDI steckt; sonst einen Transport wählen (`ftdude -c ?`).
+
+**Flashen, verifizieren, lesen.**
+
 ```
-# FTDI automatisch erkennen, flashen und verifizieren (Intel-HEX)
+# FTDI automatisch erkennen, flashen und verifizieren (Eingabe Intel-HEX; Verify implizit)
 ftdude -p m328p --flash blink.hex
 
-# Expliziter Programmer und ISP-Takt; rohes Binär
-ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
+# Expliziter Programmer + ISP-Takt (-B ist ein Alias für --sck)
+ftdude -c c232hd -p m328p --sck 1MHz --flash blink.hex
 
-# Motorola-S-Record — eigene Flags (wie --flash-bin)
+# Nur verifizieren (kein Schreiben); Flash als Intel-HEX auslesen
+ftdude -c c232hd -p m328p --verify blink.hex
+ftdude -c c232hd -p m328p --dump   backup.hex
+
+# Auto-Verify überspringen; vorhandenen Flash behalten (kein Auto-Chip-Erase, avrdude -D)
+ftdude -c c232hd -p m328p --flash blink.hex --no-verify
+ftdude -c c232hd -p m328p -D --flash patch.hex
+
+# Fortschrittsbalken; still (nur Fehler); Trockenlauf (schreibt nichts)
+ftdude -c c232hd -p m328p --flash blink.hex --progress
+ftdude -c c232hd -p m328p --flash blink.hex -q
+ftdude -c c232hd -p m328p -n --flash blink.hex
+```
+
+**Dateiformate** (`a` = Auto-Erkennung bei Eingabe, Default; Ausgabe standardmäßig Intel-HEX).
+
+```
+# Rohbinär rein / raus
+ftdude -c c232hd -p m328p --flash-bin firmware.bin
+ftdude -c c232hd -p m328p --dump-bin  backup.bin
+
+# Motorola-S-Record rein / raus
 ftdude -c c232hd -p m328p --flash-srec firmware.srec
-ftdude -c c232hd -p m328p --dump-srec backup.srec
+ftdude -c c232hd -p m328p --dump-srec  backup.srec
 
-# ELF direkt von avr-gcc — kein objcopy noetig (wird auch auto-erkannt)
-ftdude -c c232hd -p m328p --flash firmware.elf
+# ELF direkt aus avr-gcc (nur Eingabe) — automatisch erkannt oder erzwungen
+ftdude -c c232hd -p m328p --flash     firmware.elf
+ftdude -c c232hd -p m328p --flash-elf firmware.elf
 
-# Maschinenlesbares NDJSON auf stdout (Menschen-Log auf stderr) — fuer Skripte/GUIs
-ftdude -c lgt -p m328p --flash fw.hex --json
+# Gleiche Operationen, avrdude-Stil -U mit explizitem Formatfeld
+ftdude -c c232hd -p m328p -U flash:w:firmware.bin:r     # Rohbinär schreiben
+ftdude -c c232hd -p m328p -U flash:v:blink.hex:i        # Intel-HEX verifizieren
+ftdude -c c232hd -p m328p -U flash:r:backup.srec:s      # lesen -> S-Record
+```
 
-# Eine Fuse lesen (Wert nach stdout), dann EESAVE über Namen setzen
+**Fuses** (nur AVR).
+
+```
+# lfuse / hfuse / efuse / lock lesen
+ftdude -c c232hd -p m328p --fuses
+
+# Eine Fuse per Wert schreiben (dediziertes Flag oder -U mit Immediate m)
+ftdude -c c232hd -p m328p --lfuse 0xE2
+ftdude -c c232hd -p m328p -U hfuse:w:0xD9:m
+
+# Eine Fuse auf stdout lesen (hex); Bits per Name setzen (sicherer als Rohwerte)
 ftdude -c c232hd -p m328p -U hfuse:r:-:h
-ftdude -c c232hd -p m328p --fuses-set EESAVE=0
+ftdude -c c232hd -p m328p --fuses-set EESAVE=0 SPIEN=0
+```
 
-# Flash in Datei sichern, Schreiben trocken proben, alle Chips listen
-ftdude -c c232hd -p m328p --dump backup.hex
-ftdude -c c232hd -p m328p -n --flash new.hex
-ftdude -c mpsse -p m328p --id --trace       # roher Transport-Byte-Trace (Debug)
-ftdude -c lgt -p m328p --id                 # LGT: SWDID, Lock-Zustand, GUID (zerstörungsfrei)
-ftdude -c lgt -p m328p --dump out.hex -F    # LGT: Leseschutz brechen (1. KB weg), 0x400.. retten
-ftdude -c lgt -p m328p --crack              # LGT: derselbe crack, alleinstehend (1. KB weg)
-ftdude -p ?
+**EEPROM** (nur AVR-ISP — der LGT emuliert EEPROM im Flash).
+
+```
+# Schreiben (Auto-Verify, kein Chip-Erase), lesen, verifizieren
+ftdude -c c232hd -p m328p --eeprom        data.eep
+ftdude -c c232hd -p m328p --eeprom-dump   eeprom.hex
+ftdude -c c232hd -p m328p --eeprom-verify data.eep
+
+# Flash und EEPROM in einem Lauf (in Reihenfolge ausgeführt)
+ftdude -c c232hd -p m328p --flash fw.hex --eeprom data.eep
+```
+
+**Signatur, Löschen, Auflistungen.**
+
+```
+ftdude -c c232hd -p m328p --id                 # Signatur lesen + melden
+ftdude -c c232hd -p m328p --erase              # nur Chip-Erase
+ftdude -c c232hd -p m328p -U signature:r:-:h   # Signatur -> stdout (hex)
+ftdude -p ?                                     # ~199 Teile auflisten
+ftdude -c ?                                     # alle Programmer auflisten
+ftdude --version
+```
+
+**Status-LED** — ein freier Pin signalisiert die Phase beim Flashen/Lesen/Verifizieren (Verdrahtung siehe [Status-LED](#status-led-optional)). Der Bus hängt vom Chip ab:
+
+```
+ftdude -c c232hd  -p m328p --led ad4 --flash fw.hex   # MPSSE-ADBUS (FT232H/2232H)
+ftdude -c c232hd  -p m328p --led ac0 --flash fw.hex   # MPSSE-High-Byte (nur H-Serie)
+ftdude -c bitbang -p m328p --led d4  --flash fw.hex   # FT232R-Sync-Bitbang-Byte
+ftdude -c ft4222  -p m328p --led g0  --flash fw.hex   # FT4222-GPIO
+```
+
+**Transport-/chip-spezifisch.**
+
+```
+# FT2232H / FT4232H: Kanal B über dessen Geräteindex wählen (Kanal A ist Default)
+ftdude -c ft2232 -P 1 -p m328p --flash fw.hex        # Kanal B = BDBUS auf CN3
+ftdude -c ft4232 -P 1 -p m328p --flash fw.hex        # Kanal B = BDBUS auf CN2
+
+# FT2232C/D (12-MHz-MPSSE-Basistakt)
+ftdude -c ft2232d -p m328p --id
+
+# FT245R-Paralleladapter (SPI auf D0..D3 statt TXD/RXD/RTS/CTS)
+ftdude -c ft245r -p m328p --flash fw.hex
+
+# FT4222H-Hardware-SPI
+ftdude -c ft4222 -p m328p --flash fw.hex
+
+# Maschinenlesbares NDJSON auf stdout (Human-Log bleibt auf stderr) — für Skripte / GUIs
+ftdude -c c232hd -p m328p --flash fw.hex --json
+```
+
+**LGT8F328P** (proprietäres Einleiter-SWD, *nicht* ARM-SWD).
+
+```
+ftdude -c lgt     -p m328p --flash fw.hex     # via MPSSE-GPIO (C232HD)
+ftdude -c lgtfast -p m328p --flash fw.hex     # dito, MPSSE-Shift-Reads -> viel schnelleres Verify
+ftdude -c lgt232r -p m328p --id               # via FT232R-Sync-Bitbang (Verify langsam)
+ftdude -c lgt4222 -p m328p --id               # via FT4222-GPIO (sehr langsam -- Spielerei)
+
+# Zerstörungsfrei: Signatur, SWDID, Lock-Status, GUID
+ftdude -c lgt -p m328p --id
+
+# Gesperrten Chip lesen: bricht den Leseschutz, LÖSCHT das erste 1 KB (0x000-0x3FF),
+# rettet 0x400.. — zwei gleichwertige Schreibweisen:
+ftdude -c lgt -p m328p --dump out.hex -F
+ftdude -c lgt -p m328p --crack
+```
+
+**Debugging.**
+
+```
+ftdude -c mpsse -p m328p --id -v         # Protokoll-Diagnose (ISP-Connect, RD_DELAY)
+ftdude -c mpsse -p m328p --id --trace    # + roher Transport-Byte-Trace (= -vv)
 ```
 
 ### Ausführlichkeit und Tracing
@@ -593,7 +699,7 @@ Details und Sicherheitshinweise in `test/hardware/README.md`.
 - [x] Mehrstufige Ausführlichkeit (`-v` Protokoll-Debug, `-vv` / `--trace` roher Transport-Byte-Trace)
 - [x] `--led`-Status-LED auf jedem Transport: MPSSE-Low-Byte (AD4–7) und -High-Byte (AC0–7), FT232R-Sync-Bitbang (D4–7), FT4222-GPIO (1.8.0-alpha.7)
 - [x] Phasen-spezifische LED-Muster — Löschen/Schreiben/Verifizieren/Lesen unterscheidbar, Fehler rastet ein — über den `set_led`-Hook der Flash-Schicht (1.8.0-alpha.8)
-- [x] ~~Experimenteller `c0-c3`-CBUS-Bus für die Onboard-LEDs von FT232R-Platinen (1.8.0-alpha.9)~~ — **in 1.8.0-alpha.12 entfernt**: CBUS-Bitbang (0x20) koexistiert nicht mit Sync-Bitbang-ISP (0x04); bankbestätigt
+- [x] ~~Experimenteller `c0-c3`-CBUS-Bus für die Onboard-LEDs von FT232R-Platinen (1.8.0-alpha.9)~~ — **in 1.8.0-alpha.12 entfernt**: CBUS-Bitbang (0x20) koexistiert nicht mit Sync-Bitbang-ISP (0x04); in der Praxis bestätigt
 
 ## Mitmachen
 

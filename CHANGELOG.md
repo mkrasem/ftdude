@@ -6,6 +6,25 @@ documented in the README.
 
 [SemVer 2.0.0]: https://semver.org/spec/v2.0.0.html
 
+## 1.8.0 — 2026-07-19
+
+First stable 1.8.0 — the 1.8.0-alpha.1–12 pre-releases below build up to this
+cut; all features are hardware-verified. Highlights over the previous stable:
+the `--led` status LED on every transport with phase patterns, Motorola
+S-record / ELF / auto-detect input formats, machine-readable `--json`,
+`--version`, and (added in alpha.9, removed in alpha.12 after a bench verdict)
+the FT232R CBUS experiment. This final cut also greatly expands the examples.
+The default build stays byte-identical when `--led` is absent.
+
+- **`### Examples` greatly expanded (README + LIESMICH).** Every command from
+  `--help` now appears at least once, grouped by task: flash / verify / read,
+  all file formats (Intel HEX, raw binary, Motorola S-record, ELF, and the
+  avrdude-style `-U mem:op:file:fmt`), fuses, EEPROM, signature / erase /
+  listings, the status LED per bus, and `-v` / `--trace` debugging.
+- **Chip-specific recipes added:** FT2232H / FT4232H channel B via `-P`,
+  FT2232C/D (12 MHz MPSSE base), FT245R (SPI on D0..D3), FT4222H hardware SPI,
+  and the LGT8F328P routes (`lgt`, `lgtfast`, `lgt232r`, `lgt4222`).
+
 ## 1.8.0-alpha.12 — 2026-07-19 (removal, pre-release)
 
 Bench verdict on the experimental FT232R CBUS LED: removed.

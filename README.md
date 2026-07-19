@@ -5,7 +5,7 @@
 ![C11](https://img.shields.io/badge/C-11-00599C?logo=c&logoColor=white)
 ![CMake](https://img.shields.io/badge/CMake-3.15+-064F8C?logo=cmake&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20|%20Linux%20|%20macOS-4c4c4c)
-![Version](https://img.shields.io/badge/version-1.8.0--alpha.12-orange)
+![Version](https://img.shields.io/badge/version-1.8.0-orange)
 ![Licence](https://img.shields.io/badge/licence-MIT-blue)
 
 [About](#about-the-project) · [Getting Started](#getting-started) · [Usage](#usage) · [Deutsch](LIESMICH.md)
@@ -475,35 +475,141 @@ Pin bit assignments are defined at the top of each transport source file and are
 
 ### Examples
 
+All examples use `-p m328p` (ATmega328P) — swap in your part (`ftdude -p ?` lists ~199). `-c` is optional when exactly one FTDI is attached; otherwise pick a transport (`ftdude -c ?`).
+
+**Flash, verify, read.**
+
 ```
-# Auto-detect the FTDI, flash and verify (Intel-HEX)
+# Auto-detect the FTDI, flash and verify (Intel-HEX in; verify is implied)
 ftdude -p m328p --flash blink.hex
 
-# Explicit programmer and ISP clock; raw binary
-ftdude -c c232hd -p m328p -B 1MHz --flash-bin firmware.bin
+# Explicit programmer + ISP clock (-B is an alias for --sck)
+ftdude -c c232hd -p m328p --sck 1MHz --flash blink.hex
 
-# Motorola S-record — dedicated flags (like --flash-bin)
+# Verify only (no write); dump flash to Intel HEX
+ftdude -c c232hd -p m328p --verify blink.hex
+ftdude -c c232hd -p m328p --dump   backup.hex
+
+# Skip the auto-verify; keep existing flash (no auto chip-erase, avrdude -D)
+ftdude -c c232hd -p m328p --flash blink.hex --no-verify
+ftdude -c c232hd -p m328p -D --flash patch.hex
+
+# Progress bar; quiet (errors only); dry-run (writes nothing)
+ftdude -c c232hd -p m328p --flash blink.hex --progress
+ftdude -c c232hd -p m328p --flash blink.hex -q
+ftdude -c c232hd -p m328p -n --flash blink.hex
+```
+
+**File formats** (`a` = auto-detect on input, the default; output defaults to Intel HEX).
+
+```
+# Raw binary in / out
+ftdude -c c232hd -p m328p --flash-bin firmware.bin
+ftdude -c c232hd -p m328p --dump-bin  backup.bin
+
+# Motorola S-record in / out
 ftdude -c c232hd -p m328p --flash-srec firmware.srec
-ftdude -c c232hd -p m328p --dump-srec backup.srec
+ftdude -c c232hd -p m328p --dump-srec  backup.srec
 
-# ELF straight from avr-gcc — no objcopy needed (auto-detected, too)
-ftdude -c c232hd -p m328p --flash firmware.elf
+# ELF straight from avr-gcc (input only) — auto-detected, or forced
+ftdude -c c232hd -p m328p --flash     firmware.elf
+ftdude -c c232hd -p m328p --flash-elf firmware.elf
 
-# Machine-readable NDJSON on stdout (human log on stderr) — for scripts/GUIs
-ftdude -c lgt -p m328p --flash fw.hex --json
+# Same operations, avrdude-style -U with an explicit format field
+ftdude -c c232hd -p m328p -U flash:w:firmware.bin:r     # write raw binary
+ftdude -c c232hd -p m328p -U flash:v:blink.hex:i        # verify Intel HEX
+ftdude -c c232hd -p m328p -U flash:r:backup.srec:s      # read -> S-record
+```
 
-# Read a fuse (value to stdout), then set EESAVE by name
+**Fuses** (AVR only).
+
+```
+# Read lfuse / hfuse / efuse / lock
+ftdude -c c232hd -p m328p --fuses
+
+# Write one fuse by value (dedicated flag, or -U with immediate m)
+ftdude -c c232hd -p m328p --lfuse 0xE2
+ftdude -c c232hd -p m328p -U hfuse:w:0xD9:m
+
+# Read one fuse to stdout (hex); set bits by name (safer than raw values)
 ftdude -c c232hd -p m328p -U hfuse:r:-:h
-ftdude -c c232hd -p m328p --fuses-set EESAVE=0
+ftdude -c c232hd -p m328p --fuses-set EESAVE=0 SPIEN=0
+```
 
-# Dump flash to a file, dry-run a write, list all parts
-ftdude -c c232hd -p m328p --dump backup.hex
-ftdude -c c232hd -p m328p -n --flash new.hex
-ftdude -c mpsse -p m328p --id --trace       # raw transport byte trace (debug)
-ftdude -c lgt -p m328p --id                 # LGT: SWDID, lock state, GUID (non-destructive)
-ftdude -c lgt -p m328p --dump out.hex -F    # LGT: break read-protection (erases 1st KB), recover 0x400..
-ftdude -c lgt -p m328p --crack              # LGT: same crack, standalone (erases 1st KB)
-ftdude -p ?
+**EEPROM** (AVR-ISP only — the LGT emulates EEPROM in flash).
+
+```
+# Write (auto-verify, no chip erase), read, verify
+ftdude -c c232hd -p m328p --eeprom        data.eep
+ftdude -c c232hd -p m328p --eeprom-dump   eeprom.hex
+ftdude -c c232hd -p m328p --eeprom-verify data.eep
+
+# Flash and EEPROM in one run (executed in order)
+ftdude -c c232hd -p m328p --flash fw.hex --eeprom data.eep
+```
+
+**Signature, erase, listings.**
+
+```
+ftdude -c c232hd -p m328p --id                 # read + report signature
+ftdude -c c232hd -p m328p --erase              # chip erase only
+ftdude -c c232hd -p m328p -U signature:r:-:h   # signature -> stdout (hex)
+ftdude -p ?                                     # list ~199 parts
+ftdude -c ?                                     # list all programmers
+ftdude --version
+```
+
+**Status LED** — a spare pin signals the phase during flash/read/verify (see [Status LED](#status-led-optional) for wiring). The bus depends on the chip:
+
+```
+ftdude -c c232hd  -p m328p --led ad4 --flash fw.hex   # MPSSE ADBUS (FT232H/2232H)
+ftdude -c c232hd  -p m328p --led ac0 --flash fw.hex   # MPSSE high byte (H-series only)
+ftdude -c bitbang -p m328p --led d4  --flash fw.hex   # FT232R sync-bitbang byte
+ftdude -c ft4222  -p m328p --led g0  --flash fw.hex   # FT4222 GPIO
+```
+
+**Transport / chip specific.**
+
+```
+# FT2232H / FT4232H: select channel B by its device index (channel A is default)
+ftdude -c ft2232 -P 1 -p m328p --flash fw.hex        # channel B = BDBUS on CN3
+ftdude -c ft4232 -P 1 -p m328p --flash fw.hex        # channel B = BDBUS on CN2
+
+# FT2232C/D (12 MHz MPSSE base clock)
+ftdude -c ft2232d -p m328p --id
+
+# FT245R parallel adapter (SPI on D0..D3 instead of TXD/RXD/RTS/CTS)
+ftdude -c ft245r -p m328p --flash fw.hex
+
+# FT4222H hardware SPI
+ftdude -c ft4222 -p m328p --flash fw.hex
+
+# Machine-readable NDJSON on stdout (human log stays on stderr) — for scripts / GUIs
+ftdude -c c232hd -p m328p --flash fw.hex --json
+```
+
+**LGT8F328P** (proprietary one-wire SWD, *not* ARM-SWD).
+
+```
+ftdude -c lgt     -p m328p --flash fw.hex     # via MPSSE-GPIO (C232HD)
+ftdude -c lgtfast -p m328p --flash fw.hex     # same, MPSSE shift-reads -> much faster verify
+ftdude -c lgt232r -p m328p --id               # via FT232R sync-bitbang (verify slow)
+ftdude -c lgt4222 -p m328p --id               # via FT4222 GPIO (very slow -- novelty)
+
+# Non-destructive info: signature, SWDID, lock state, GUID
+ftdude -c lgt -p m328p --id
+
+# Read a locked chip: breaks read-protection, ERASES the first 1 KB (0x000-0x3FF),
+# recovers 0x400.. — two equivalent spellings:
+ftdude -c lgt -p m328p --dump out.hex -F
+ftdude -c lgt -p m328p --crack
+```
+
+**Debugging.**
+
+```
+ftdude -c mpsse -p m328p --id -v         # protocol diagnostics (ISP connect, RD_DELAY)
+ftdude -c mpsse -p m328p --id --trace    # + raw transport byte trace (= -vv)
 ```
 
 ### Verbosity and tracing
